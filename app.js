@@ -4,6 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
+  var VERSION = '1.2';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -531,7 +532,7 @@
   // ---------- หน้า: ตั้งค่า ----------
   function viewSettings() {
     var s = S.settings;
-    return '<div><div class="sub">RamStudy</div><h1>ตั้งค่า</h1></div>' +
+    return '<div><div class="sub">RamStudy · เวอร์ชัน ' + VERSION + '</div><h1>ตั้งค่า</h1></div>' +
       '<div class="card" style="display:flex;flex-direction:column;gap:12px"><b>เวลาอ่าน</b>' +
       '<label class="f">วันเสาร์-อาทิตย์ อ่านได้มากกว่าวันธรรมดากี่เท่า<select class="in" id="setWeekend">' + [1, 1.5, 2, 3].map(function (v) { return '<option value="' + v + '"' + (+s.weekendWeight === v ? ' selected' : '') + '>' + v + ' เท่า</option>'; }).join('') + '</select></label>' +
       '<label class="f">เป้าคะแนนสอบจำลอง (%)<input class="in" id="setTarget" type="number" min="50" max="100" inputmode="numeric" value="' + esc(s.target) + '"></label></div>' +
@@ -671,6 +672,15 @@
   render();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      // เช็กเวอร์ชันใหม่ทุกครั้งที่กลับมาเปิดแอป
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+    }).catch(function () {});
+    // มีเวอร์ชันใหม่ → โหลดหน้าใหม่ให้เองครั้งเดียว
+    var reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
   }
 })();
