@@ -4,12 +4,12 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.2';
+  var VERSION = '1.3';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
   function blank() {
-    return { v: 1, courses: [], mistakes: [], log: {}, settings: { weekendWeight: 2, remindMorning: '07:30', remindEvening: '20:30', target: TARGET_DEFAULT }, timer: null, ui: {} };
+    return { v: 1, courses: [], mistakes: [], log: {}, settings: { weekdayMins: 60, weekendMins: 180, remindMorning: '07:30', remindEvening: '20:30', target: TARGET_DEFAULT }, timer: null, ui: {} };
   }
   function load() {
     try {
@@ -58,7 +58,7 @@
   var TIPS = {
     hero: 'นับถอยหลังวันสอบวิชาที่ใกล้ที่สุด แถบเหลืองคือคะแนนสอบจำลองล่าสุด ต้องเลยเส้นขาว (เป้า) ถึงถือว่าพร้อม',
     tasks: 'อ่านจบแล้วให้ปิดหนังสือ เขียนสรุปจากความจำก่อนค่อยติ๊ก งานไหนไม่เสร็จ แอปจะเกลี่ยไปวันที่เหลือให้เอง',
-    week: 'ภาระงานแต่ละวันโดยประมาณ (นาที) วันเสาร์-อาทิตย์จะได้งานมากกว่าวันธรรมดา ปรับได้ในหน้าตั้งค่า',
+    week: 'เวลาอ่านแต่ละวันถ้าทำตามแผน (นาที) แอปใส่งานให้พอดีเวลาอ่านที่ตั้งไว้ สลับวิชาให้เอง วิชาไหนตามหลังจะได้คิวก่อน ปรับเวลาได้ในหน้าตั้งค่า',
     phases: 'น้ำเงิน = อ่าน + โจทย์ท้ายบท, ส้ม = ทวนโดยเขียนสรุปจากความจำ, เขียว = ข้อสอบเก่า/สอบจำลอง ส่วนที่ทึบคือที่ทำไปแล้ว',
     difficulty: 'วิชายากจะได้เวลาอ่านรอบแรกมากขึ้น วิชาง่ายจะได้เวลาทำข้อสอบเก่ามากขึ้น ไม่แน่ใจให้เลือกปานกลาง',
     map: 'ยังไม่เคยเรียนก็ข้ามไปก่อนได้ แอปจะเรียงตามลำดับบทและดันบทที่ผิดบ่อยขึ้นมาเอง หรือใช้ AI ช่วยนับจากรูปข้อสอบเก่ากับสารบัญ',
@@ -237,10 +237,17 @@
     if (!S.courses.length) return h + '<div class="card empty">ยังไม่มีวิชา กด "เพิ่มวิชา" เพื่อเริ่ม</div>';
 
     var pv = RS.preview(S, d, 7);
-    var max = Math.max.apply(null, pv.map(function (p) { return p.mins; }).concat([60]));
+    var max = Math.max.apply(null, pv.map(function (p) { return Math.max(p.mins, p.budget); }).concat([60]));
+    var fz = RS.feasibility(S, d);
+    if (fz) {
+      var ratio = fz.need / Math.max(1, fz.have);
+      h += '<div class="note ' + (ratio > 0.9 ? 'red' : ratio > 0.7 ? 'amber' : 'green') + '">' +
+        (ratio > 0.9 ? '<b>เวลาอาจไม่พอ</b> ต้องใช้ราว ' + fz.need + ' ชม. แต่เวลาอ่านที่ตั้งไว้มี ' + fz.have + ' ชม. ลองเพิ่มเวลาอ่านในหน้าตั้งค่า หรือใส่แผนที่ข้อสอบแล้วเน้นเฉพาะบทหลัก'
+          : 'ต้องใช้ราว <b>' + fz.need + ' ชม.</b> จากเวลาอ่านที่มี ' + fz.have + ' ชม. ก่อนสอบ' + (ratio > 0.7 ? ' ค่อนข้างตึง อย่าทิ้งหลายวันติดกัน' : ' มีเวลาเผื่อพอ')) + '</div>';
+    }
     h += '<div class="card"><div class="between" style="margin-bottom:8px"><span class="sub" style="font-size:12px">7 วันข้างหน้า (นาทีต่อวัน ถ้าทำตามแผน)</span>' + tipBtn('week') + '</div>' + tipBox('week') +
       '<div class="week" style="margin-top:6px">' + pv.map(function (p, i) {
-        return '<div class="' + (i === 0 ? 'today' : '') + '"><span>' + p.mins + '</span><i style="height:' + Math.round(p.mins / max * 56) + 'px"></i><span>' + RS.thDate(p.day).split(' ').slice(0, 2).join(' ') + '</span></div>';
+        return '<div class="' + (i === 0 ? 'today' : '') + '" title="เวลาที่ตั้งไว้ ' + p.budget + ' นาที"><span>' + p.mins + '</span><i style="height:' + Math.round(p.mins / max * 56) + 'px"></i><span>' + RS.thDate(p.day).split(' ').slice(0, 2).join(' ') + '</span></div>';
       }).join('') + '</div></div>';
 
     RS.closeExams(S).forEach(function (x) {
@@ -318,9 +325,8 @@
     var c = { start: v.start, examDate: v.examDate, difficulty: v.difficulty };
     var ph = RS.phases(c);
     if (ph.total < 1) { el.innerHTML = '<div class="note red">วันสอบต้องอยู่หลังวันเริ่มอ่าน</div>'; return; }
-    var perDay = Math.ceil((v.pages || v.chapters * 20) / ph.days[0]);
-    var txt = 'เหลือ ' + ph.total + ' วัน\nรอบ 1 อ่าน + โจทย์ท้ายบท ' + ph.days[0] + ' วัน · เฉลี่ย ~' + perDay + ' หน้า/วัน\nรอบ 2 ทวนโดยเขียนสรุป ' + ph.days[1] + ' วัน\nรอบ 3 ข้อสอบเก่า + สอบจำลอง ' + ph.days[2] + ' วัน' + (ph.hasEve ? '\nวันก่อนสอบ: ทวนเบา ๆ' : '');
-    var warn = perDay > 60 ? '<div class="note red" style="margin-top:8px">วันละ ~' + perDay + ' หน้าค่อนข้างหนัก ลองเลื่อนวันเริ่มอ่านให้เร็วขึ้น หรือใส่แผนที่ข้อสอบเพื่อเน้นเฉพาะบทหลัก</div>' : '';
+    var txt = 'เหลือ ' + ph.total + ' วัน\nรอบ 1 อ่าน + โจทย์ท้ายบท ' + ph.days[0] + ' วัน (' + v.chapters + ' บท)\nรอบ 2 ทวนโดยเขียนสรุป ' + ph.days[1] + ' วัน\nรอบ 3 ข้อสอบเก่า + สอบจำลอง ' + ph.days[2] + ' วัน' + (ph.hasEve ? '\nวันก่อนสอบ: ทวนเบา ๆ' : '');
+    var warn = '<div class="sub" style="font-size:12px;margin-top:6px">แอปจะใส่งานวิชานี้ลงในเวลาอ่านต่อวันที่ตั้งไว้ (วันทำงาน ' + S.settings.weekdayMins + ' นาที · เสาร์-อาทิตย์ ' + S.settings.weekendMins + ' นาที) สลับกับวิชาอื่นให้เอง</div>';
     el.innerHTML = '<div class="note blue"><b>แอปจะวางแผนให้แบบนี้</b><div class="segs" style="margin:8px 0">' +
       '<i style="flex:' + ph.days[0] + ' 1 0;background:var(--accent)"></i><i style="flex:' + (ph.days[1] || 0.01) + ' 1 0;background:var(--amber)"></i><i style="flex:' + (ph.days[2] || 0.01) + ' 1 0;background:var(--green)"></i></div>' +
       '<div style="white-space:pre-line;color:var(--ink)">' + esc(txt) + '</div></div>' + warn;
@@ -534,7 +540,9 @@
     var s = S.settings;
     return '<div><div class="sub">RamStudy · เวอร์ชัน ' + VERSION + '</div><h1>ตั้งค่า</h1></div>' +
       '<div class="card" style="display:flex;flex-direction:column;gap:12px"><b>เวลาอ่าน</b>' +
-      '<label class="f">วันเสาร์-อาทิตย์ อ่านได้มากกว่าวันธรรมดากี่เท่า<select class="in" id="setWeekend">' + [1, 1.5, 2, 3].map(function (v) { return '<option value="' + v + '"' + (+s.weekendWeight === v ? ' selected' : '') + '>' + v + ' เท่า</option>'; }).join('') + '</select></label>' +
+      '<div class="grid2"><label class="f">วันทำงาน (จ.–ศ.)<select class="in" id="setWeekday">' + opts([30, 45, 60, 90, 120], s.weekdayMins) + '</select></label>' +
+      '<label class="f">เสาร์-อาทิตย์<select class="in" id="setWeekend">' + opts([60, 90, 120, 180, 240, 300], s.weekendMins) + '</select></label></div>' +
+      '<div class="sub" style="font-size:12px;line-height:1.6">ตั้งตามที่ทำได้จริง ไม่ใช่ที่อยากทำ เริ่มน้อยแต่ทำทุกวันดีกว่าตั้งเยอะแล้วทำไม่ไหว อ่านได้มากขึ้นค่อยเพิ่มทีหลัง</div>' +
       '<label class="f">เป้าคะแนนสอบจำลอง (%)<input class="in" id="setTarget" type="number" min="50" max="100" inputmode="numeric" value="' + esc(s.target) + '"></label></div>' +
       '<div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="between"><b>การเตือน</b>' + tipBtn('remind') + '</div>' + tipBox('remind') +
       '<div class="grid2"><label class="f">เตือนตอนเช้า<input class="in" id="setMorning" type="time" value="' + esc(s.remindMorning) + '"></label><label class="f">เตือนตอนค่ำ<input class="in" id="setEvening" type="time" value="' + esc(s.remindEvening) + '"></label></div>' +
@@ -545,6 +553,10 @@
       '<div class="row"><button class="btn ghost grow" data-act="export">สำรองข้อมูล</button><label class="btn ghost grow" style="cursor:pointer">นำเข้าข้อมูล<input type="file" id="importFile" accept="application/json,.json" class="sr"></label></div>' +
       '<button class="btn plain" data-act="reset" style="color:var(--red)">ลบข้อมูลทั้งหมด</button></div>' +
       '<div class="note gray">วิธีติดตั้งบนมือถือ: เปิดหน้านี้ใน Chrome (Android) แล้วเลือก "เพิ่มลงในหน้าจอหลัก" หรือใน Safari (iPhone) กดปุ่มแชร์ → "เพิ่มไปยังหน้าจอโฮม"</div>';
+  }
+  function opts(list, cur) {
+    if (list.indexOf(+cur) < 0) list = list.concat([+cur]).sort(function (a, b) { return a - b; });
+    return list.map(function (v) { return '<option value="' + v + '"' + (+cur === v ? ' selected' : '') + '>' + (v >= 60 ? (v / 60) + ' ชม.' : v + ' นาที') + '</option>'; }).join('');
   }
   function download(name, text, type) {
     var blob = new Blob([text], { type: type });
@@ -645,14 +657,15 @@
   });
   function saveSettings() {
     var w = $('#setWeekend'); if (!w) return;
-    S.settings.weekendWeight = +w.value;
+    S.settings.weekendMins = +w.value;
+    S.settings.weekdayMins = +$('#setWeekday').value;
     S.settings.target = Math.max(50, Math.min(100, +$('#setTarget').value || TARGET_DEFAULT));
     S.settings.remindMorning = $('#setMorning').value || '07:30';
     S.settings.remindEvening = $('#setEvening').value || '20:30';
     save();
   }
   document.addEventListener('change', function (e) {
-    if (['setWeekend', 'setTarget', 'setMorning', 'setEvening'].indexOf(e.target.id) >= 0) { saveSettings(); toast('บันทึกแล้ว'); }
+    if (['setWeekday', 'setWeekend', 'setTarget', 'setMorning', 'setEvening'].indexOf(e.target.id) >= 0) { saveSettings(); toast('บันทึกแล้ว'); }
     if (e.target.id === 'importFile' && e.target.files[0]) {
       var rd = new FileReader();
       rd.onload = function () {

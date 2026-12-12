@@ -75,82 +75,116 @@
     return share >= 0.10 ? 'key' : share >= 0.06 ? 'mid' : 'low';
   }
 
-  function cap(day, settings) { return isWeekend(day) ? (settings.weekendWeight || 2) : 1; }
-
-  function sumCaps(from, to, settings) {
+  // ---------- เวลาอ่านต่อวัน ----------
+  function budget(day, settings) {
+    settings = settings || {};
+    return isWeekend(day) ? (+settings.weekendMins || 180) : (+settings.weekdayMins || 60);
+  }
+  function sumBudget(from, to, settings) {
     var s = 0, d = from;
-    while (d <= to) { s += cap(d, settings); d = addDays(d, 1); }
+    while (d <= to) { s += budget(d, settings); d = addDays(d, 1); }
     return s;
   }
-
-  // แบ่งงานที่เหลือให้วันนี้ ตามสัดส่วนน้ำหนักวัน (วันหยุดอ่านได้มากกว่า)
-  function share(remaining, day, deadline, settings) {
-    if (remaining <= 0) return 0;
-    if (deadline < day) deadline = day;
-    var total = sumCaps(day, deadline, settings);
-    return Math.min(remaining, Math.ceil(remaining * cap(day, settings) / total - 1e-9));
+  function perChapterPages(c) { return Math.max(1, Math.round((c.pages || c.chapters * 20) / c.chapters)); }
+  function unitMins(c, kind) {
+    if (kind === 'read') return Math.max(20, Math.round(perChapterPages(c) * 2.2));
+    if (kind === 'review') return 20;
+    if (kind === 'mock') return (c.examMinutes || 60) + 15; // รวมเวลาตรวจคำตอบ
+    return 30;
   }
 
-  // งานของวิชาหนึ่งในวันหนึ่ง (จากสถานะปัจจุบัน)
-  function courseTasks(c, day, state) {
-    var ph = phases(c);
-    var tasks = [];
-    if (ph.total === 0 || day >= c.examDate || day < c.start) return tasks;
-    var settings = state.settings || {};
-    var order = chapterOrder(c, state.mistakes);
+  // งานที่ต้องทำของวิชาหนึ่ง แยกเป็นสาย (อ่าน / ทวน / สอบจำลอง)
+  // deficit = ควรทำไปแล้วกี่หน่วยตามจังหวะ ลบด้วยที่ทำไปแล้ว (บวก = ตามหลัง)
+  function streams(c, day, state) {
+    var ph = phases(c), out = [];
+    if (ph.total === 0 || day < c.start || day >= c.examDate) return out;
     var p = phaseOf(c, day);
-
-    if (p === 'eve') {
-      tasks.push({ id: c.id + ':eve', courseId: c.id, kind: 'eve', title: 'ทวนสรุป + ข้อผิดที่ค้าง ไม่อ่านเนื้อหาใหม่', mins: 60 });
-      return tasks;
+    if (p === 'eve') return out;
+    var st = state.settings || {};
+    var order = chapterOrder(c, state.mistakes);
+    var N = c.chapters;
+    function target(total, from, to) {
+      if (day > to) return total;
+      return total * sumBudget(from, day, st) / Math.max(1, sumBudget(from, to, st));
     }
-
-    // รอบ 1: อ่าน + โจทย์ท้ายบท (ค้างเมื่อไหร่ เกลี่ยไปวันที่เหลือ)
+    // อ่าน + โจทย์ท้ายบท
     var unread = order.filter(function (ch) { return !c.read[ch - 1]; });
-    var readDeadline = day > ph.p1End ? ph.last : ph.p1End;
-    var nRead = share(unread.length, day, readDeadline, settings);
-    // งานค้างไม่ให้กองวันเดียว: เกินจังหวะปกติ 1.5 เท่า ให้ล้นไปวันหลัง
-    var rate = c.chapters / sumCaps(ph.start, ph.p1End, settings);
-    nRead = Math.min(nRead, Math.max(1, Math.ceil(rate * cap(day, settings) * 1.5 - 1e-9)));
-    var perCh = Math.max(1, Math.round((c.pages || c.chapters * 20) / c.chapters));
-    unread.slice(0, nRead).forEach(function (ch) {
-      tasks.push({ id: c.id + ':read:' + ch, courseId: c.id, kind: 'read', ch: ch, title: 'อ่านบทที่ ' + ch + ' + ทำโจทย์ท้ายบท', sub: '~' + perCh + ' หน้า', mins: Math.round(perCh * 2.2) });
-    });
-
-    // รอบ 2: ทวนโดยเขียนสรุปจากความจำ
-    if (day > ph.p1End) {
+    if (unread.length) {
+      out.push({ c: c, kind: 'read', list: unread, deficit: target(N, c.start, ph.p1End) - (N - unread.length), unit: unitMins(c, 'read') });
+    }
+    // ทวนโดยเขียนสรุปจากความจำ
+    if (day > ph.p1End && ph.days[1] > 0) {
       var notRev = order.filter(function (ch) { return !c.reviewed[ch - 1]; });
-      var revDeadline = day > ph.p2End ? ph.last : ph.p2End;
-      var nRev = share(notRev.length, day, revDeadline, settings);
-      if (ph.days[1] > 0) {
-        var rrate = c.chapters / sumCaps(addDays(ph.p1End, 1), ph.p2End, settings);
-        nRev = Math.min(nRev, Math.max(1, Math.ceil(rrate * cap(day, settings) * 1.5 - 1e-9)));
+      var ready = notRev.filter(function (ch) { return c.read[ch - 1]; });
+      if (ready.length) {
+        out.push({ c: c, kind: 'review', list: ready, deficit: target(N, addDays(ph.p1End, 1), ph.p2End) - (N - notRev.length), unit: unitMins(c, 'review') });
       }
-      notRev.filter(function (ch) { return c.read[ch - 1]; }).slice(0, nRev).forEach(function (ch) {
-        tasks.push({ id: c.id + ':review:' + ch, courseId: c.id, kind: 'review', ch: ch, title: 'ทวนบทที่ ' + ch + ' — เขียนสรุปจากความจำ', mins: 20 });
-      });
     }
+    // ข้อสอบเก่า / สอบจำลอง
+    if (day > ph.p2End && (c.sets || 0) > c.mocks.length) {
+      var sets = [];
+      for (var k = c.mocks.length + 1; k <= c.sets; k++) sets.push(k);
+      out.push({ c: c, kind: 'mock', list: sets, deficit: target(c.sets, addDays(ph.p2End, 1), ph.last) - c.mocks.length, unit: unitMins(c, 'mock') });
+    }
+    return out;
+  }
 
-    // รอบ 3: ข้อสอบเก่า/สอบจำลอง
-    if (day > ph.p2End) {
-      var doneSets = c.mocks.length;
-      var left = Math.max(0, (c.sets || 0) - doneSets);
-      var nMock = Math.min(isWeekend(day) ? 2 : 1, share(left, day, ph.last, settings)); // วันธรรมดาไม่เกิน 1 ชุด
-      for (var k = 0; k < nMock; k++) {
-        var setNo = doneSets + 1 + k;
-        tasks.push({ id: c.id + ':mock:' + setNo, courseId: c.id, kind: 'mock', set: setNo, title: 'สอบจำลองชุดที่ ' + setNo + ' · จับเวลา', mins: c.examMinutes || 60 });
+  function makeTask(sm, item) {
+    var c = sm.c;
+    if (sm.kind === 'read') return { id: c.id + ':read:' + item, courseId: c.id, kind: 'read', ch: item, title: 'อ่านบทที่ ' + item + ' + ทำโจทย์ท้ายบท', sub: '~' + perChapterPages(c) + ' หน้า', mins: sm.unit };
+    if (sm.kind === 'review') return { id: c.id + ':review:' + item, courseId: c.id, kind: 'review', ch: item, title: 'ทวนบทที่ ' + item + ' — เขียนสรุปจากความจำ', mins: sm.unit };
+    return { id: c.id + ':mock:' + item, courseId: c.id, kind: 'mock', set: item, title: 'สอบจำลองชุดที่ ' + item + ' · จับเวลา', mins: sm.unit };
+  }
+
+  // งานของทั้งวัน: ใส่งานให้พอดีเวลาอ่านของวันนั้น วิชาที่ตามหลังมากสุดได้ก่อน (เลยสลับวิชาให้เอง)
+  function dayTasks(state, day) {
+    var st = state.settings || {};
+    var B = budget(day, st);
+    var due = dueMistakes(state, day).length;
+    B = B - Math.min(due * 4, B * 0.3);
+    var tasks = [], used = 0;
+    var courses = (state.courses || []).slice().sort(function (a, b) { return a.examDate < b.examDate ? -1 : 1; });
+    courses.forEach(function (c) {
+      if (phaseOf(c, day) === 'eve' && day >= c.start) {
+        tasks.push({ id: c.id + ':eve', courseId: c.id, kind: 'eve', title: 'ทวนสรุป + ข้อผิดที่ค้าง ไม่อ่านเนื้อหาใหม่', mins: 60 });
+        used += 60;
       }
+    });
+    var all = [];
+    courses.forEach(function (c) { all = all.concat(streams(c, day, state)); });
+    var mockCap = isWeekend(day) ? 2 : 1, mockUsed = {};
+    for (var guard = 0; guard < 40; guard++) {
+      var best = null;
+      all.forEach(function (sm) {
+        if (!sm.list.length || sm.full) return;
+        if (sm.kind === 'mock' && (mockUsed[sm.c.id] || 0) >= mockCap) return;
+        var need = tasks.length ? 0.5 : 0.05;
+        if (sm.deficit < need) return;
+        if (!best || sm.deficit > best.deficit + 1e-9) best = sm;
+      });
+      if (!best) break;
+      if (tasks.length && used + best.unit > B * 1.1) { best.full = true; continue; }
+      tasks.push(makeTask(best, best.list.shift()));
+      best.deficit -= 1; used += best.unit;
+      if (best.kind === 'mock') mockUsed[best.c.id] = (mockUsed[best.c.id] || 0) + 1;
     }
-    if (!tasks.length && p === 3) {
-      tasks.push({ id: c.id + ':recap', courseId: c.id, kind: 'recap', title: 'ทวนสรุปของตัวเอง + บทที่ผิดบ่อย', mins: 30 });
+    if (!tasks.length) {
+      var p3 = courses.filter(function (c) { return phaseOf(c, day) === 3 && day >= c.start; })[0];
+      if (p3) tasks.push({ id: p3.id + ':recap', courseId: p3.id, kind: 'recap', title: 'ทวนสรุปของตัวเอง + บทที่ผิดบ่อย', mins: 30 });
     }
     return tasks;
   }
 
+  // งานของวิชาเดียว (ใช้ในหน้าแผน/ทดสอบ)
+  function courseTasks(c, day, state) {
+    return dayTasks(state, day).filter(function (t) { return t.courseId === c.id; });
+  }
+
   function signature(state) {
+    var st = state.settings || {};
     return JSON.stringify((state.courses || []).map(function (c) {
-      return [c.id, c.examDate, c.chapters, c.sets, c.difficulty, c.map, c.start, c.pages];
-    })) + '|' + ((state.settings || {}).weekendWeight || 2);
+      return [c.id, c.examDate, c.chapters, c.sets, c.difficulty, c.map, c.start, c.pages, c.examMinutes];
+    })) + '|' + (st.weekdayMins || 60) + '|' + (st.weekendMins || 180);
   }
 
   // งานของวันนี้: แช่แผนไว้ทั้งวัน เพื่อไม่ให้งานใหม่โผล่มาแทนงานที่ติ๊กไปแล้ว
@@ -161,36 +195,51 @@
     if (entry && entry.sig === sig && entry.tasks) return entry;
     var done = entry && entry.done ? entry.done.slice() : [];
     var keep = entry && entry.tasks ? entry.tasks.filter(function (t) { return done.indexOf(t.id) >= 0; }) : [];
-    var fresh = [];
-    (state.courses || []).forEach(function (c) {
-      courseTasks(c, day, state).forEach(function (t) {
-        if (!keep.some(function (k) { return k.id === t.id; })) fresh.push(t);
-      });
-    });
+    var fresh = dayTasks(state, day).filter(function (t) { return !keep.some(function (k) { return k.id === t.id; }); });
     entry = { sig: sig, tasks: keep.concat(fresh), done: done };
     state.log[day] = entry;
     return entry;
   }
 
+  function applyDone(sim, t, day) {
+    var c = sim.courses.filter(function (x) { return x.id === t.courseId; })[0];
+    if (!c) return;
+    if (t.kind === 'read') c.read[t.ch - 1] = true;
+    if (t.kind === 'review') c.reviewed[t.ch - 1] = true;
+    if (t.kind === 'mock') c.mocks.push({ set: t.set, score: 0, total: 1, date: day, sim: true });
+  }
+
   // จำลองแผนล่วงหน้า (สมมติว่าทำงานครบทุกวัน) เพื่อดูภาระแต่ละวัน
   function preview(state, from, days) {
     var sim = JSON.parse(JSON.stringify(state));
-    sim.log = {};
+    sim.log = {}; sim.mistakes = [];
     var out = [];
     for (var i = 0; i < days; i++) {
       var day = addDays(from, i);
-      var mins = 0, count = 0;
-      sim.courses.forEach(function (c) {
-        courseTasks(c, day, sim).forEach(function (t) {
-          mins += t.mins; count++;
-          if (t.kind === 'read') c.read[t.ch - 1] = true;
-          if (t.kind === 'review') c.reviewed[t.ch - 1] = true;
-          if (t.kind === 'mock') c.mocks.push({ set: t.set, score: 0, total: 1, date: day, sim: true });
-        });
-      });
-      out.push({ day: day, mins: mins, count: count });
+      var ts = dayTasks(sim, day);
+      var mins = 0;
+      ts.forEach(function (t) { mins += t.mins; applyDone(sim, t, day); });
+      out.push({ day: day, mins: Math.round(mins), count: ts.length, budget: budget(day, sim.settings) });
     }
     return out;
+  }
+
+  // เวลาพอไหม: เวลาที่ต้องใช้ทั้งหมด เทียบกับเวลาอ่านที่มีจนถึงก่อนสอบ
+  function feasibility(state, from) {
+    var st = state.settings || {};
+    var need = 0, have = 0, lastDay = from;
+    (state.courses || []).forEach(function (c) {
+      if (c.examDate <= from) return;
+      var unread = c.read.filter(function (x) { return !x; }).length;
+      var notRev = c.reviewed.filter(function (x) { return !x; }).length;
+      var mocks = Math.max(0, (c.sets || 0) - c.mocks.length);
+      need += unread * unitMins(c, 'read') + notRev * unitMins(c, 'review') + mocks * unitMins(c, 'mock') + 60;
+      var ld = addDays(c.examDate, -1);
+      if (ld > lastDay) lastDay = ld;
+    });
+    if (need === 0) return null;
+    have = sumBudget(from, lastDay, st);
+    return { need: Math.round(need / 60), have: Math.round(have / 60) };
   }
 
   // ---------- สมุดข้อผิด ----------
@@ -285,7 +334,7 @@
 
   root.RS = {
     toStr: toStr, parse: parse, todayStr: todayStr, addDays: addDays, diffDays: diffDays, isWeekend: isWeekend, thDate: thDate,
-    phases: phases, phaseOf: phaseOf, chapterOrder: chapterOrder, chapterLevel: chapterLevel,
+    phases: phases, phaseOf: phaseOf, budget: budget, feasibility: feasibility, dayTasks: dayTasks, chapterOrder: chapterOrder, chapterLevel: chapterLevel,
     courseTasks: courseTasks, dayPlan: dayPlan, preview: preview,
     newMistake: newMistake, reviewMistake: reviewMistake, dueMistakes: dueMistakes,
     streak: streak, lastScore: lastScore, nextExam: nextExam, closeExams: closeExams, buildICS: buildICS
