@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.3';
+  var VERSION = '1.4';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -64,6 +64,7 @@
     map: 'ยังไม่เคยเรียนก็ข้ามไปก่อนได้ แอปจะเรียงตามลำดับบทและดันบทที่ผิดบ่อยขึ้นมาเอง หรือใช้ AI ช่วยนับจากรูปข้อสอบเก่ากับสารบัญ',
     stages: 'ทำถูก รอบทวนถัดไปจะห่างขึ้น (1 → 3 → 7 วัน) ถูกครบ 3 รอบถือว่าจำได้แล้ว ถ้าผิด เริ่มนับใหม่',
     reasons: 'เลือกสาเหตุให้ตรง ถ้าส่วนใหญ่เป็น "ไม่รู้เนื้อหา" ต้องอ่านเพิ่ม ถ้าเป็น "อ่านโจทย์พลาด" แค่ต้องอ่านโจทย์ช้าลง',
+    format: 'ปรนัย: ฝึกทำข้อสอบเยอะ ๆ และตัดตัวเลือก · อัตนัย: แอปจะให้เขียนตอบเต็มตั้งแต่รอบแรก ทวนด้วยการเขียนตอบจากความจำ และสอบจำลองแบบให้คะแนนตามขั้นตอน',
     timer: 'ทำรวดเดียวตามเวลาจริง ห้ามเปิดหนังสือ คะแนนนี้คือตัววัดความพร้อมที่หลอกตัวเองไม่ได้',
     remind: 'ดาวน์โหลดไฟล์ปฏิทินไปเปิดในมือถือ จะได้นัดเตือนเช้า-ค่ำทุกวันจนถึงวันสอบ และเตือนก่อนสอบ 1 วัน'
   };
@@ -87,7 +88,10 @@
     { id: 'know', label: 'ไม่รู้เนื้อหา', color: 'var(--accent)' },
     { id: 'mix', label: 'จำสลับ', color: 'var(--amber)' },
     { id: 'read', label: 'อ่านโจทย์พลาด', color: 'var(--red)' },
-    { id: 'calc', label: 'คำนวณผิด', color: 'var(--gray)' }
+    { id: 'calc', label: 'คำนวณผิด', color: 'var(--gray)' },
+    { id: 'miss', label: 'ตอบไม่ครบประเด็น', color: '#A78BFA', essay: true },
+    { id: 'steps', label: 'ไม่แสดงวิธีทำ/ขั้นตอนผิด', color: '#2DD4BF', essay: true },
+    { id: 'time', label: 'เขียนไม่ทันเวลา', color: '#F472B6', essay: true }
   ];
   function reason(id) { return REASONS.filter(function (r) { return r.id === id; })[0] || REASONS[0]; }
 
@@ -226,7 +230,7 @@
       });
       return;
     }
-    if (t.kind === 'mock') { openScore(t.courseId, t.set, function () { setTaskDone(t, true); }); return; }
+    if (t.kind === 'mock') { openScore(t.courseId, { set: t.set, part: t.part || 0 }, function () { setTaskDone(t, true); }); return; }
     setTaskDone(t, true);
   }
 
@@ -286,9 +290,10 @@
   // ---------- หน้า: เพิ่ม/แก้ไขวิชา ----------
   function viewCourse(id) {
     var isNew = id === 'new';
-    var c = isNew ? { code: '', name: '', credits: 3, examDate: RS.addDays(today(), 14), examTime: '09:30', chapters: 10, pages: 250, sets: 5, difficulty: 'mid', start: today(), examMinutes: 60 } : course(id);
+    var c = isNew ? { code: '', name: '', credits: 3, examDate: RS.addDays(today(), 14), examTime: '09:30', chapters: 10, pages: 250, sets: 5, difficulty: 'mid', start: today(), examMinutes: 150, format: 'mcq', mcqQ: 80, essayQ: 5, fullScore: 100 } : course(id);
     if (!c) return '<div class="card empty">ไม่พบวิชานี้</div>';
-    ui.diff = ui.diff && ui.diffFor === id ? ui.diff : c.difficulty; ui.diffFor = id;
+    if (ui.diffFor !== id) { ui.diff = c.difficulty; ui.fmt = c.format || 'mcq'; }
+    ui.diffFor = id;
     function f(label, name, val, type, extra) {
       return '<label class="f">' + label + '<input class="in" name="' + name + '" type="' + (type || 'text') + '" value="' + esc(val) + '" ' + (extra || '') + '></label>';
     }
@@ -298,7 +303,17 @@
       f('ชื่อวิชา', 'name', c.name, 'text', 'placeholder="ชื่อวิชา (ไม่ใส่ก็ได้)"') +
       '<div class="grid2">' + f('วันสอบ (ตามตารางสอบ)', 'examDate', c.examDate, 'date', 'required') + f('เวลาสอบ', 'examTime', c.examTime, 'time') + '</div>' +
       '<div class="grid3">' + f('จำนวนบท', 'chapters', c.chapters, 'number', 'required min="1" max="40" inputmode="numeric"') + f('จำนวนหน้า', 'pages', c.pages, 'number', 'min="1" inputmode="numeric"') + f('ข้อสอบเก่า (ชุด)', 'sets', c.sets, 'number', 'min="0" max="30" inputmode="numeric"') + '</div>' +
-      '<div class="grid2">' + f('เริ่มอ่านวันที่', 'start', c.start, 'date', 'required') + f('เวลาทำข้อสอบ (นาที)', 'examMinutes', c.examMinutes || 60, 'number', 'min="10" max="240" inputmode="numeric"') + '</div>' +
+      '<div class="grid2">' + f('เริ่มอ่านวันที่', 'start', c.start, 'date', 'required') +
+      f('เวลาทำข้อสอบ (นาที)', 'examMinutes', c.examMinutes || 150, 'number', 'min="10" max="300" inputmode="numeric"') + '</div>' +
+      '<div><div class="between" style="margin-bottom:6px"><span style="font-size:13px;font-weight:500;color:var(--ink2)">รูปแบบข้อสอบ</span>' + tipBtn('format') + '</div>' + tipBox('format') +
+      '<div class="seg" role="group" aria-label="รูปแบบข้อสอบ">' + [['mcq', 'ปรนัย'], ['essay', 'อัตนัย'], ['mixed', 'ผสม']].map(function (x) {
+        return '<button type="button" class="' + (ui.fmt === x[0] ? 'on' : '') + '" data-act="fmt" data-id="' + x[0] + '" aria-pressed="' + (ui.fmt === x[0]) + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="grid3" style="margin-top:10px">' +
+      '<div data-fmt="mcq mixed">' + f('ปรนัย (ข้อ)', 'mcqQ', c.mcqQ || 80, 'number', 'min="1" max="300" inputmode="numeric"') + '</div>' +
+      '<div data-fmt="essay mixed">' + f('อัตนัย (ข้อ)', 'essayQ', c.essayQ || 5, 'number', 'min="1" max="30" inputmode="numeric"') + '</div>' +
+      '<div data-fmt="essay mixed">' + f('คะแนนเต็ม', 'fullScore', c.fullScore || 100, 'number', 'min="1" max="500" inputmode="numeric"') + '</div>' +
+      '</div></div>' +
       '<div><div class="between" style="margin-bottom:6px"><span style="font-size:13px;font-weight:500;color:var(--ink2)">วิชานี้ยากแค่ไหนสำหรับเรา</span>' + tipBtn('difficulty') + '</div>' + tipBox('difficulty') +
       '<div class="seg" role="group" aria-label="ความยาก">' + [['easy', 'ง่าย'], ['mid', 'ปานกลาง'], ['hard', 'ยาก']].map(function (x) {
         return '<button type="button" class="' + (ui.diff === x[0] ? 'on' : '') + '" data-act="diff" data-id="' + x[0] + '" aria-pressed="' + (ui.diff === x[0]) + '">' + x[1] + '</button>';
@@ -315,10 +330,12 @@
     return {
       code: g('code').toUpperCase(), name: g('name'), credits: +g('credits') || 0, examDate: g('examDate'), examTime: g('examTime'),
       chapters: Math.max(1, Math.min(40, +g('chapters') || 1)), pages: +g('pages') || 0, sets: Math.max(0, +g('sets') || 0),
-      start: g('start') || today(), examMinutes: +g('examMinutes') || 60, difficulty: ui.diff || 'mid'
+      start: g('start') || today(), examMinutes: +g('examMinutes') || 150, difficulty: ui.diff || 'mid',
+      format: ui.fmt || 'mcq', mcqQ: +g('mcqQ') || 80, essayQ: +g('essayQ') || 5, fullScore: +g('fullScore') || 100
     };
   }
   function updatePreview() {
+    document.querySelectorAll('[data-fmt]').forEach(function (d) { d.style.display = d.dataset.fmt.split(' ').indexOf(ui.fmt || 'mcq') >= 0 ? '' : 'none'; });
     var el = $('#planPreview'); if (!el) return;
     var v = readCourseForm();
     if (!v || !v.examDate) { el.innerHTML = ''; return; }
@@ -371,7 +388,7 @@
     var max = Math.max.apply(null, c.map.concat([1]));
     var key = [], keySum = 0;
     c.map.forEach(function (n, i) { if (total && n / total >= 0.10) { key.push(i + 1); keySum += n; } });
-    h += '<div class="hero" style="padding:12px 16px;font-size:14px;line-height:1.6">' + (total ? (key.length ? key.length + ' บทหลัก (บท ' + key.join(', ') + ') = ' + Math.round(keySum / total * 100) + '% ของข้อสอบ แอปจะให้อ่านบทเหล่านี้ก่อน' : 'ยังไม่มีบทไหนเกิน 10% ของข้อสอบ อ่านตามลำดับได้เลย') : 'กด + ใส่จำนวนข้อที่แต่ละบทออก รวมทุกชุดที่มี') + '</div>' +
+    h += '<div class="hero" style="padding:12px 16px;font-size:14px;line-height:1.6">' + (total ? (key.length ? key.length + ' บทหลัก (บท ' + key.join(', ') + ') = ' + Math.round(keySum / total * 100) + '% ของข้อสอบ แอปจะให้อ่านบทเหล่านี้ก่อน' : 'ยังไม่มีบทไหนเกิน 10% ของข้อสอบ อ่านตามลำดับได้เลย') : (RS.fmt(c) === 'mcq' ? 'กด + ใส่จำนวนข้อที่แต่ละบทออก รวมทุกชุดที่มี' : 'อัตนัยให้นับเป็นคะแนน: ข้อที่ออกจากบทนี้ได้กี่คะแนน รวมทุกชุด (ข้อที่ถามหลายบท แบ่งคะแนนตามส่วน)')) + '</div>' +
       '<div class="legend"><span><b style="background:var(--accent)"></b>ต้องแม่น (≥10%)</span><span><b style="background:var(--mid)"></b>อ่านให้เข้าใจ</span><span><b style="background:var(--low)"></b>อ่านผ่าน ๆ (&lt;6%)</span><span class="sub">รวม ' + total + ' ข้อ</span></div>' +
       '<div class="card" style="padding:6px 12px">';
     c.map.forEach(function (n, i) {
@@ -432,7 +449,7 @@
     return h;
   }
   function adviceFor(r) {
-    return { know: 'ส่วนใหญ่ผิดเพราะไม่รู้เนื้อหา → กลับไปอ่านบทนั้นอีกรอบก่อนทำโจทย์ต่อ', mix: 'ส่วนใหญ่ผิดเพราะจำสลับ → ทำตารางเปรียบเทียบสิ่งที่ชอบสลับกันไว้ทวน', read: 'ส่วนใหญ่ผิดเพราะอ่านโจทย์พลาด → วงคำว่า "ไม่/ยกเว้น/ทุกข้อ" ก่อนตอบ', calc: 'ส่วนใหญ่ผิดเพราะคำนวณ → ฝึกโจทย์คำนวณเพิ่ม และทวนสูตรก่อนสอบ' }[r];
+    return { miss: 'ส่วนใหญ่ตอบไม่ครบประเด็น → ทำโครงคำตอบของแต่ละแบบโจทย์ แล้วไล่เช็กให้ครบทุกหัวข้อก่อนส่ง', steps: 'ส่วนใหญ่ไม่แสดงวิธีทำ → เขียนสูตร แทนค่า และคำนวณให้เห็นทุกขั้น อัตนัยให้คะแนนตามขั้นตอนด้วย', time: 'ส่วนใหญ่เขียนไม่ทัน → แบ่งเวลาต่อข้อ เกินเวลาให้ข้ามไปก่อน แล้วฝึกสอบจำลองแบบจับเวลาให้มากขึ้น', know: 'ส่วนใหญ่ผิดเพราะไม่รู้เนื้อหา → กลับไปอ่านบทนั้นอีกรอบก่อนทำโจทย์ต่อ', mix: 'ส่วนใหญ่ผิดเพราะจำสลับ → ทำตารางเปรียบเทียบสิ่งที่ชอบสลับกันไว้ทวน', read: 'ส่วนใหญ่ผิดเพราะอ่านโจทย์พลาด → วงคำว่า "ไม่/ยกเว้น/ทุกข้อ" ก่อนตอบ', calc: 'ส่วนใหญ่ผิดเพราะคำนวณ → ฝึกโจทย์คำนวณเพิ่ม และทวนสูตรก่อนสอบ' }[r];
   }
   function mistakeCard(m) {
     var c = course(m.courseId) || { code: '?' };
@@ -486,38 +503,61 @@
         '<div class="chart"><div class="target" style="bottom:' + Math.round(t * 1.3) + 'px"></div>' + c.mocks.map(function (m) {
           var v = Math.round(m.score / m.total * 100);
           return '<div class="col"><span>' + v + '%</span><i style="height:' + Math.round(v * 1.3) + 'px;background:' + (v >= t ? 'var(--green)' : 'var(--accent)') + '"></i></div>';
-        }).join('') + '</div><div class="xl" style="margin-top:4px">' + c.mocks.map(function (m, i) { return '<span>ชุด ' + (m.set || i + 1) + '</span>'; }).join('') + '</div></div>';
+        }).join('') + '</div><div class="xl" style="margin-top:4px">' + c.mocks.map(function (m, i) { return '<span>' + (m.set || i + 1) + (m.part ? (m.part === 1 ? 'ก' : 'ข') : '') + '</span>'; }).join('') + '</div>' + (c.mocks.some(function (m) { return m.part; }) ? '<div class="sub" style="font-size:11px;margin-top:4px">ก = ครึ่งแรก, ข = ครึ่งหลัง</div>' : '') + '</div>';
     }
     var tm = S.timer && S.timer.courseId === c.id ? S.timer : null;
-    var next = c.mocks.length + 1;
-    h += '<div class="between"><h2>ชุดถัดไป: ชุด ' + next + ' ' + tipBtn('timer') + '</h2></div>' + tipBox('timer');
-    if (tm) {
-      h += '<div class="card" style="display:flex;flex-direction:column;gap:10px;align-items:center"><div class="sub">กำลังสอบ ' + esc(c.code) + ' ชุด ' + next + '</div><div id="timer" style="font-size:48px;font-weight:700;font-variant-numeric:tabular-nums">--:--</div>' +
-        '<div class="row" style="width:100%"><button class="btn red grow" data-act="timer-stop">ส่งคำตอบ + กรอกคะแนน</button><button class="btn plain" data-act="timer-cancel">ยกเลิก</button></div></div>';
+    var units = RS.mockUnits(c, S.settings);
+    var nu = tm && tm.unit ? tm.unit : units[0];
+    if (!nu) {
+      h += '<div class="note gray">ทำข้อสอบเก่าครบทุกชุดแล้ว ถ้ามีชุดเพิ่ม แก้จำนวนชุดในหน้าแก้ไขวิชา</div>';
     } else {
-      h += '<div class="card row"><div class="grow"><div style="font-size:15px;font-weight:600">จับเวลา ' + (c.examMinutes || 60) + ' นาที</div><div class="sub">' + (c.sets ? 'มีข้อสอบเก่า ' + c.sets + ' ชุด ใช้ไป ' + c.mocks.length + ' ชุด' : '') + '</div></div><button class="btn" data-act="timer-start">เริ่มจับเวลา</button></div>' +
-        '<button class="btn sm plain" data-act="mock-add" style="align-self:flex-start">บันทึกคะแนนโดยไม่จับเวลา</button>';
+      var label = RS.mockTitle(c, nu);
+      var nq = 0, pace = '';
+      if (RS.fmt(c) === 'essay') {
+        var eq = c.essayQ || 5, h1 = Math.ceil(eq / 2);
+        nq = nu.part === 1 ? h1 : nu.part === 2 ? eq - h1 : eq;
+        if (nq > 0) pace = 'อัตนัย ' + nq + ' ข้อ · ข้อละ ~' + Math.floor(nu.examMins / nq) + ' นาที';
+      }
+      h += '<div class="between"><h2>ถัดไป ' + tipBtn('timer') + '</h2></div>' + tipBox('timer');
+      if (tm) {
+        h += '<div class="card" style="display:flex;flex-direction:column;gap:10px;align-items:center"><div class="sub" style="text-align:center">' + esc(c.code) + ' · ' + esc(label) + '</div><div id="timer" style="font-size:48px;font-weight:700;font-variant-numeric:tabular-nums">--:--</div>' +
+          (nq ? '<div id="pace" class="sub" data-q="' + nq + '"></div>' : '') +
+          '<div class="row" style="width:100%"><button class="btn red grow" data-act="timer-stop">ส่งคำตอบ + กรอกคะแนน</button><button class="btn plain" data-act="timer-cancel">ยกเลิก</button></div></div>';
+      } else {
+        h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div><div style="font-size:15px;font-weight:600">' + esc(label) + '</div><div class="sub">จับเวลา ' + nu.examMins + ' นาที' + (pace ? ' · ' + pace : '') + (nu.part ? ' · ชุดฝึกแบ่งครึ่งให้พอดีเวลาวันทำงาน' : nu.final ? ' · ชุดนี้เก็บไว้วัดผลจริง ทำวันหยุด' : '') + '</div></div>' +
+          '<button class="btn" data-act="timer-start">เริ่มจับเวลา</button></div>' +
+          '<button class="btn sm plain" data-act="mock-add" style="align-self:flex-start">บันทึกคะแนนโดยไม่จับเวลา</button>';
+        if (RS.fmt(c) !== 'mcq') {
+          h += '<div class="note gray"><b>ตอนตรวจอัตนัย</b> เทียบกับเฉลยทีละข้อ: เขียนครบทุกประเด็นไหม · แสดงสูตรและวิธีทำทุกขั้นไหม · คำตอบสุดท้ายถูกไหม · ทันเวลาไหม ให้คะแนนตัวเองแบบเข้ม ๆ</div>';
+        }
+      }
     }
     if (c.mocks.length) {
       h += '<h2>ประวัติ</h2><div class="card" style="padding:4px 14px">' + c.mocks.map(function (m, i) {
-        return '<div class="between" style="min-height:48px;border-bottom:1px solid var(--line-soft)"><span>ชุด ' + (m.set || i + 1) + ' · ' + RS.thDate(m.date) + '</span><span class="row"><b>' + m.score + '/' + m.total + '</b><button class="iconbtn" data-act="mock-del" data-id="' + i + '" aria-label="ลบคะแนนชุดนี้">' + icon('close', 16) + '</button></span></div>';
+        return '<div class="between" style="min-height:48px;border-bottom:1px solid var(--line-soft)"><span>ชุด ' + (m.set || i + 1) + (m.part ? (m.part === 1 ? ' ครึ่งแรก' : ' ครึ่งหลัง') : '') + ' · ' + RS.thDate(m.date) + '</span><span class="row"><b>' + m.score + '/' + m.total + '</b><button class="iconbtn" data-act="mock-del" data-id="' + i + '" aria-label="ลบคะแนนชุดนี้">' + icon('close', 16) + '</button></span></div>';
       }).join('') + '</div>';
     }
     return h;
   }
-  function openScore(courseId, setNo, after) {
+  function openScore(courseId, unit, after) {
     var c = course(courseId);
-    var lastTotal = c.mocks.length ? c.mocks[c.mocks.length - 1].total : 40;
-    openModal('<div class="between"><h2 style="margin:0">คะแนนสอบจำลอง ' + esc(c.code) + ' ชุด ' + setNo + '</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
-      '<div class="grid2"><label class="f">ทำถูก (ข้อ)<input class="in" id="sScore" type="number" min="0" inputmode="numeric"></label><label class="f">จากทั้งหมด (ข้อ)<input class="in" id="sTotal" type="number" min="1" inputmode="numeric" value="' + lastTotal + '"></label></div>' +
+    var f = RS.fmt(c);
+    var defTotal = f === 'mcq' ? (c.mcqQ || 80) : (c.fullScore || 100);
+    if (unit.part && f !== 'mixed') defTotal = unit.part === 1 ? Math.ceil(defTotal / 2) : defTotal - Math.ceil(defTotal / 2);
+    if (unit.part && f === 'mixed') defTotal = unit.part === 1 ? (c.mcqQ || 40) : (c.fullScore || 60);
+    var byPoints = f === 'essay' || (f === 'mixed' && unit.part !== 1);
+    var unitName = byPoints ? 'คะแนน' : 'ข้อ';
+    openModal('<div class="between"><h2 style="margin:0">' + esc(c.code) + ' · ' + esc(RS.mockTitle(c, unit)) + '</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+      '<div class="grid2"><label class="f">ได้ (' + unitName + ')<input class="in" id="sScore" type="number" min="0" step="0.5" inputmode="decimal"></label><label class="f">เต็ม (' + unitName + ')<input class="in" id="sTotal" type="number" min="1" inputmode="numeric" value="' + defTotal + '"></label></div>' +
+      (byPoints ? '<p class="sub" style="margin:0">ตรวจกับเฉลยแบบเข้ม: ขาดประเด็นหรือไม่แสดงวิธีทำ ให้หักคะแนนตามจริง</p>' : '') +
       '<p class="sub" style="margin:0">ข้อที่ผิด จดลงสมุดข้อผิดด้วย จะได้รู้ว่าต้องทวนบทไหน</p>' +
       '<button class="btn big" data-act="s-save">บันทึกคะแนน</button>', {
       's-save': function () {
-        var s = +$('#sScore').value, t = +$('#sTotal').value;
-        if (!(t > 0) || !(s >= 0) || s > t || $('#sScore').value === '') { toast('ใส่คะแนนให้ถูกต้อง'); return; }
-        c.mocks.push({ set: setNo, score: s, total: t, date: today() });
+        var sc = +$('#sScore').value, t = +$('#sTotal').value;
+        if (!(t > 0) || !(sc >= 0) || sc > t || $('#sScore').value === '') { toast('ใส่คะแนนให้ถูกต้อง'); return; }
+        c.mocks.push({ set: unit.set, part: unit.part || 0, score: sc, total: t, date: today() });
         S.timer = null; save(); closeModal();
-        var pct = Math.round(s / t * 100);
+        var pct = Math.round(sc / t * 100);
         toast(pct >= target() ? 'ผ่านเป้า ' + pct + '% เยี่ยมมาก' : 'ได้ ' + pct + '% ทวนข้อผิดแล้วลองชุดต่อไป');
         ui.mockCourse = c.id;
         if (after) after(); else render();
@@ -532,6 +572,13 @@
     var left = Math.max(0, Math.round((end - Date.now()) / 1000));
     el.textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
     el.style.color = left === 0 ? 'var(--red)' : '';
+    var pe = $('#pace');
+    if (pe && +pe.dataset.q) {
+      var q = +pe.dataset.q, per = S.timer.minutes * 60 / q;
+      var gone = S.timer.minutes * 60 - left;
+      var now = Math.min(q, Math.floor(gone / per) + 1);
+      pe.textContent = 'ข้อละ ~' + Math.floor(per / 60) + ' นาที · ตอนนี้ควรอยู่ข้อที่ ' + now + ' จาก ' + q;
+    }
     if (left === 0 && !S.timer.alerted) { S.timer.alerted = true; save(); toast('หมดเวลา! ส่งคำตอบแล้วกรอกคะแนน'); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); }
   }
 
@@ -591,6 +638,7 @@
       case 'tip': ui.tips[id] = !ui.tips[id]; render(); break;
       case 'hide-tip': S.ui.tipHidden = today(); save(); render(); break;
       case 'task': onTask(id); break;
+      case 'fmt': ui.fmt = id; document.querySelectorAll('.seg [data-act="fmt"]').forEach(function (b) { var on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); updatePreview(); break;
       case 'diff': ui.diff = id; document.querySelectorAll('.seg [data-act="diff"]').forEach(function (b) { var on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); updatePreview(); break;
       case 'course-del':
         c = course(id);
@@ -622,13 +670,17 @@
         render(); break;
       case 'mist-del': S.mistakes = S.mistakes.filter(function (x) { return x.id !== id; }); save(); render(); break;
       case 'mock-course': ui.mockCourse = id; render(); break;
-      case 'timer-start': c = course(ui.mockCourse); S.timer = { courseId: c.id, start: Date.now(), minutes: c.examMinutes || 60 }; save(); render(); break;
+      case 'timer-start':
+        c = course(ui.mockCourse);
+        var u0 = RS.mockUnits(c, S.settings)[0];
+        if (!u0) return;
+        S.timer = { courseId: c.id, start: Date.now(), minutes: u0.examMins, unit: u0 }; save(); render(); break;
       case 'timer-cancel': S.timer = null; save(); render(); break;
       case 'timer-stop': case 'mock-add':
         c = course(ui.mockCourse);
-        var setNo = c.mocks.length + 1;
-        var tid = c.id + ':mock:' + setNo;
-        openScore(c.id, setNo, function () {
+        var un = (S.timer && S.timer.courseId === c.id && S.timer.unit) || RS.mockUnits(c, S.settings)[0] || { set: c.mocks.length + 1, part: 0 };
+        var tid = c.id + ':mock:' + un.set + (un.part ? '-' + un.part : '');
+        openScore(c.id, un, function () {
           var plan = RS.dayPlan(S, today());
           if (plan.tasks.some(function (t) { return t.id === tid; }) && plan.done.indexOf(tid) < 0) plan.done.push(tid);
           save(); render();
