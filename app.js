@@ -83,10 +83,10 @@
   ];
 
   var REASONS = [
-    { id: 'know', label: 'ไม่รู้เนื้อหา', color: '#1E3A8A' },
-    { id: 'mix', label: 'จำสลับ', color: '#D97706' },
-    { id: 'read', label: 'อ่านโจทย์พลาด', color: '#B91C1C' },
-    { id: 'calc', label: 'คำนวณผิด', color: '#6B7280' }
+    { id: 'know', label: 'ไม่รู้เนื้อหา', color: 'var(--accent)' },
+    { id: 'mix', label: 'จำสลับ', color: 'var(--amber)' },
+    { id: 'read', label: 'อ่านโจทย์พลาด', color: 'var(--red)' },
+    { id: 'calc', label: 'คำนวณผิด', color: 'var(--gray)' }
   ];
   function reason(id) { return REASONS.filter(function (r) { return r.id === id; })[0] || REASONS[0]; }
 
@@ -129,10 +129,10 @@
     var plan = RS.dayPlan(S, d); save();
     var streak = RS.streak(S, d);
     var h = '<div class="between"><div><div class="sub">' + RS.thDate(d, true) + '</div><h1>วันนี้อ่านอะไรดี</h1></div>' +
-      (streak ? '<span class="pill" style="background:#FEF3C7;color:#78350F;font-weight:600;font-size:13px">' + icon('fire', 16) + 'อ่านติดกัน ' + streak + ' วัน</span>' : '') + '</div>';
+      (streak ? '<span class="pill" style="background:var(--amber-bg);color:var(--amber-text);font-weight:600;font-size:13px">' + icon('fire', 16) + 'อ่านติดกัน ' + streak + ' วัน</span>' : '') + '</div>';
 
     if (!S.courses.length) {
-      return h + '<div class="card empty"><b style="color:#111827;font-size:16px">เริ่มจากเพิ่มวิชาที่จะสอบ</b><br>ใส่วันสอบ จำนวนบท และจำนวนชุดข้อสอบเก่า<br>แอปจะวางแผนย้อนจากวันสอบให้ทุกวัน<br><br>' +
+      return h + '<div class="card empty"><b style="color:var(--ink);font-size:16px">เริ่มจากเพิ่มวิชาที่จะสอบ</b><br>ใส่วันสอบ จำนวนบท และจำนวนชุดข้อสอบเก่า<br>แอปจะวางแผนย้อนจากวันสอบให้ทุกวัน<br><br>' +
         '<a class="btn" href="#course/new">' + icon('plus', 18) + 'เพิ่มวิชา</a></div>' +
         '<div class="note gray"><b>วิธีที่แอปพาอ่าน</b><br>รอบ 1 อ่าน + ทำโจทย์ท้ายบท (40%) → รอบ 2 ทวนโดยเขียนสรุปจากความจำ (20%) → รอบ 3 ข้อสอบเก่าและสอบจำลองจับเวลา (40%) ข้อไหนผิด จดลงสมุดข้อผิด แอปจะเด้งกลับมาให้ทวนเอง</div>';
     }
@@ -172,18 +172,18 @@
       var phase = { read: 'รอบ 1 อ่าน + โจทย์', review: 'รอบ 2 ทวน', mock: 'รอบ 3 สอบจำลอง', eve: 'วันก่อนสอบ', recap: 'รอบ 3 ทวน' }[t.kind];
       var lvl = t.ch ? RS.chapterLevel(c, t.ch) : '';
       h += '<div class="task' + (on ? ' done' : '') + '"><button class="check' + (on ? ' on' : '') + '" data-act="task" data-id="' + esc(t.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'ยกเลิกติ๊ก' : 'ทำเสร็จแล้ว') + ': ' + esc(t.title) + '">' + (on ? icon('check', 18, '#fff') : '') + '</button>' +
-        '<div class="grow"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="code">' + esc(c.code) + '</span><span class="chip">' + phase + '</span>' + (lvl === 'key' ? '<span class="chip" style="background:#E0E7FF;color:#1E3A8A">บทออกบ่อย</span>' : '') + '</div><div class="t">' + esc(t.title) + '</div>' + (t.sub ? '<div class="sub" style="font-size:12px">' + esc(t.sub) + '</div>' : '') + '</div>' +
+        '<div class="grow"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="code">' + esc(c.code) + '</span><span class="chip">' + phase + '</span>' + (lvl === 'key' ? '<span class="chip" style="background:var(--accent-bg);color:var(--accent)">บทออกบ่อย</span>' : '') + '</div><div class="t">' + esc(t.title) + '</div>' + (t.sub ? '<div class="sub" style="font-size:12px">' + esc(t.sub) + '</div>' : '') + '</div>' +
         '<span class="sub" style="font-size:12px;white-space:nowrap">' + fmtMins(t.mins) + '</span></div>';
     });
     if (due.length) {
-      h += '<a class="task" href="#mistakes" style="text-decoration:none;color:inherit"><span class="check" style="border-color:#FECACA;color:#B91C1C;font-weight:700">' + due.length + '</span>' +
-        '<div class="grow"><div class="row" style="gap:6px"><span class="code" style="color:#B91C1C">ข้อผิด</span><span class="chip">ถึงรอบทวน</span></div><div class="t">ทวนข้อผิด ' + due.length + ' ข้อ</div></div><span class="sub" style="font-size:12px">เปิด ›</span></a>';
+      h += '<a class="task" href="#mistakes" style="text-decoration:none;color:inherit"><span class="check" style="border-color:var(--red-line);color:var(--red);font-weight:700">' + due.length + '</span>' +
+        '<div class="grow"><div class="row" style="gap:6px"><span class="code" style="color:var(--red)">ข้อผิด</span><span class="chip">ถึงรอบทวน</span></div><div class="t">ทวนข้อผิด ' + due.length + ' ข้อ</div></div><span class="sub" style="font-size:12px">เปิด ›</span></a>';
     }
     h += '</div>';
 
     var tipIdx = RS.diffDays('2026-01-01', d) % DAILY.length;
     if ((S.ui.tipHidden || '') !== d) {
-      h += '<div class="note blue row" style="align-items:flex-start">' + icon('bulb', 18) + '<div class="grow"><b>ทริกวันนี้</b><br>' + esc(DAILY[(tipIdx + DAILY.length) % DAILY.length]) + '</div><button class="iconbtn" style="width:36px;height:36px;margin:-6px -8px 0 0;color:#1E3A8A" data-act="hide-tip" aria-label="ซ่อนทริกวันนี้">' + icon('close', 16) + '</button></div>';
+      h += '<div class="note blue row" style="align-items:flex-start">' + icon('bulb', 18) + '<div class="grow"><b>ทริกวันนี้</b><br>' + esc(DAILY[(tipIdx + DAILY.length) % DAILY.length]) + '</div><button class="iconbtn" style="width:36px;height:36px;margin:-6px -8px 0 0;color:var(--accent)" data-act="hide-tip" aria-label="ซ่อนทริกวันนี้">' + icon('close', 16) + '</button></div>';
     }
     return h;
   }
@@ -259,20 +259,20 @@
         p === 3 ? 'ตอนนี้: สอบจำลอง ' + c.mocks.length + '/' + c.sets + ' ชุด' + (sc != null ? ' · ล่าสุด ' + sc + '%' : '') :
         p === 'eve' ? 'พรุ่งนี้สอบ — ทวนเบา ๆ' : p === 'exam' ? 'วันนี้สอบ สู้ ๆ' : p === 'done' ? 'สอบไปแล้ว' : 'ยังไม่ถึงวันเริ่มอ่าน (' + RS.thDate(c.start) + ')';
       var w = ph.days || [4, 2, 4];
-      h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="between" style="align-items:flex-start"><div><div style="font-size:15px;font-weight:700;color:#1E3A8A">' + esc(c.code) + '</div><div class="sub" style="color:#374151">' + esc(c.name || '') + '</div></div>' +
+      h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="between" style="align-items:flex-start"><div><div style="font-size:15px;font-weight:700;color:var(--accent)">' + esc(c.code) + '</div><div class="sub" style="color:var(--ink2)">' + esc(c.name || '') + '</div></div>' +
         '<div style="text-align:right"><div style="font-size:20px;font-weight:700;line-height:1.1">' + (dn > 0 ? 'D-' + dn : dn === 0 ? 'วันนี้' : 'จบแล้ว') + '</div><div class="sub" style="font-size:12px">' + RS.thDate(c.examDate) + '</div></div></div>' +
-        '<div class="segs">' + seg(w[0] || 1, '#1E3A8A', readF) + seg(w[1] || 0.5, '#D97706', revF) + seg(w[2] || 1, '#16A34A', mockF) + '</div>' +
+        '<div class="segs">' + seg(w[0] || 1, 'var(--accent)', readF) + seg(w[1] || 0.5, 'var(--amber)', revF) + seg(w[2] || 1, 'var(--green)', mockF) + '</div>' +
         '<div class="between sub" style="font-size:12px"><span>' + nowTxt + '</span><span>' + (c.map ? 'มีแผนที่ข้อสอบ' : 'ยังไม่มีแผนที่ข้อสอบ') + '</span></div>' +
         '<div class="row"><a class="btn sm ghost" href="#map/' + c.id + '">แผนที่ข้อสอบ</a><a class="btn sm plain" href="#course/' + c.id + '">แก้ไขวิชา</a></div></div>';
     });
-    h += '<div class="legend"><span><b style="background:#1E3A8A"></b>อ่าน + โจทย์ท้ายบท</span><span><b style="background:#D97706"></b>ทวน</span><span><b style="background:#16A34A"></b>สอบจำลอง</span></div>';
+    h += '<div class="legend"><span><b style="background:var(--accent)"></b>อ่าน + โจทย์ท้ายบท</span><span><b style="background:var(--amber)"></b>ทวน</span><span><b style="background:var(--green)"></b>สอบจำลอง</span></div>';
     return h;
   }
   function count(a) { return a.filter(Boolean).length; }
   function frac(a) { return a.length ? count(a) / a.length : 0; }
   function seg(w, color, f) {
     var pct = Math.round(f * 100);
-    return '<i style="flex:' + w + ' 1 0;background:linear-gradient(90deg,' + color + ' ' + pct + '%,#E5E7EB ' + pct + '%)"></i>';
+    return '<i style="flex:' + w + ' 1 0;background:linear-gradient(90deg,' + color + ' ' + pct + '%,var(--track) ' + pct + '%)"></i>';
   }
 
   // ---------- หน้า: เพิ่ม/แก้ไขวิชา ----------
@@ -291,13 +291,13 @@
       '<div class="grid2">' + f('วันสอบ (ตามตารางสอบ)', 'examDate', c.examDate, 'date', 'required') + f('เวลาสอบ', 'examTime', c.examTime, 'time') + '</div>' +
       '<div class="grid3">' + f('จำนวนบท', 'chapters', c.chapters, 'number', 'required min="1" max="40" inputmode="numeric"') + f('จำนวนหน้า', 'pages', c.pages, 'number', 'min="1" inputmode="numeric"') + f('ข้อสอบเก่า (ชุด)', 'sets', c.sets, 'number', 'min="0" max="30" inputmode="numeric"') + '</div>' +
       '<div class="grid2">' + f('เริ่มอ่านวันที่', 'start', c.start, 'date', 'required') + f('เวลาทำข้อสอบ (นาที)', 'examMinutes', c.examMinutes || 60, 'number', 'min="10" max="240" inputmode="numeric"') + '</div>' +
-      '<div><div class="between" style="margin-bottom:6px"><span style="font-size:13px;font-weight:500;color:#374151">วิชานี้ยากแค่ไหนสำหรับเรา</span>' + tipBtn('difficulty') + '</div>' + tipBox('difficulty') +
+      '<div><div class="between" style="margin-bottom:6px"><span style="font-size:13px;font-weight:500;color:var(--ink2)">วิชานี้ยากแค่ไหนสำหรับเรา</span>' + tipBtn('difficulty') + '</div>' + tipBox('difficulty') +
       '<div class="seg" role="group" aria-label="ความยาก">' + [['easy', 'ง่าย'], ['mid', 'ปานกลาง'], ['hard', 'ยาก']].map(function (x) {
         return '<button type="button" class="' + (ui.diff === x[0] ? 'on' : '') + '" data-act="diff" data-id="' + x[0] + '" aria-pressed="' + (ui.diff === x[0]) + '">' + x[1] + '</button>';
       }).join('') + '</div></div>' +
       '<div id="planPreview"></div>' +
       '<button class="btn big" type="submit">' + (isNew ? 'ถัดไป: แผนที่ข้อสอบ' : 'บันทึก') + '</button>' +
-      (isNew ? '' : '<button class="btn big plain" type="button" data-act="course-del" data-id="' + c.id + '" style="color:#B91C1C">ลบวิชานี้</button>') +
+      (isNew ? '' : '<button class="btn big plain" type="button" data-act="course-del" data-id="' + c.id + '" style="color:var(--red)">ลบวิชานี้</button>') +
       '</form>';
     return h;
   }
@@ -321,8 +321,8 @@
     var txt = 'เหลือ ' + ph.total + ' วัน\nรอบ 1 อ่าน + โจทย์ท้ายบท ' + ph.days[0] + ' วัน · เฉลี่ย ~' + perDay + ' หน้า/วัน\nรอบ 2 ทวนโดยเขียนสรุป ' + ph.days[1] + ' วัน\nรอบ 3 ข้อสอบเก่า + สอบจำลอง ' + ph.days[2] + ' วัน' + (ph.hasEve ? '\nวันก่อนสอบ: ทวนเบา ๆ' : '');
     var warn = perDay > 60 ? '<div class="note red" style="margin-top:8px">วันละ ~' + perDay + ' หน้าค่อนข้างหนัก ลองเลื่อนวันเริ่มอ่านให้เร็วขึ้น หรือใส่แผนที่ข้อสอบเพื่อเน้นเฉพาะบทหลัก</div>' : '';
     el.innerHTML = '<div class="note blue"><b>แอปจะวางแผนให้แบบนี้</b><div class="segs" style="margin:8px 0">' +
-      '<i style="flex:' + ph.days[0] + ' 1 0;background:#1E3A8A"></i><i style="flex:' + (ph.days[1] || 0.01) + ' 1 0;background:#D97706"></i><i style="flex:' + (ph.days[2] || 0.01) + ' 1 0;background:#16A34A"></i></div>' +
-      '<div style="white-space:pre-line;color:#1F2937">' + esc(txt) + '</div></div>' + warn;
+      '<i style="flex:' + ph.days[0] + ' 1 0;background:var(--accent)"></i><i style="flex:' + (ph.days[1] || 0.01) + ' 1 0;background:var(--amber)"></i><i style="flex:' + (ph.days[2] || 0.01) + ' 1 0;background:var(--green)"></i></div>' +
+      '<div style="white-space:pre-line;color:var(--ink)">' + esc(txt) + '</div></div>' + warn;
   }
   function saveCourse(id) {
     var v = readCourseForm();
@@ -365,17 +365,17 @@
     var key = [], keySum = 0;
     c.map.forEach(function (n, i) { if (total && n / total >= 0.10) { key.push(i + 1); keySum += n; } });
     h += '<div class="hero" style="padding:12px 16px;font-size:14px;line-height:1.6">' + (total ? (key.length ? key.length + ' บทหลัก (บท ' + key.join(', ') + ') = ' + Math.round(keySum / total * 100) + '% ของข้อสอบ แอปจะให้อ่านบทเหล่านี้ก่อน' : 'ยังไม่มีบทไหนเกิน 10% ของข้อสอบ อ่านตามลำดับได้เลย') : 'กด + ใส่จำนวนข้อที่แต่ละบทออก รวมทุกชุดที่มี') + '</div>' +
-      '<div class="legend"><span><b style="background:#1E3A8A"></b>ต้องแม่น (≥10%)</span><span><b style="background:#60A5FA"></b>อ่านให้เข้าใจ</span><span><b style="background:#CBD5E1"></b>อ่านผ่าน ๆ (&lt;6%)</span><span class="sub">รวม ' + total + ' ข้อ</span></div>' +
+      '<div class="legend"><span><b style="background:var(--accent)"></b>ต้องแม่น (≥10%)</span><span><b style="background:var(--mid)"></b>อ่านให้เข้าใจ</span><span><b style="background:var(--low)"></b>อ่านผ่าน ๆ (&lt;6%)</span><span class="sub">รวม ' + total + ' ข้อ</span></div>' +
       '<div class="card" style="padding:6px 12px">';
     c.map.forEach(function (n, i) {
       var lvl = RS.chapterLevel(c, i + 1);
-      var col = lvl === 'key' ? '#1E3A8A' : lvl === 'mid' ? '#60A5FA' : '#CBD5E1';
-      h += '<div class="maprow"><span class="lbl">บท ' + (i + 1) + '</span><div class="grow" style="height:10px;background:#F1F5F9;border-radius:999px"><div style="height:10px;border-radius:999px;background:' + col + ';width:' + Math.round(n / max * 100) + '%"></div></div><span class="n">' + n + '</span>' +
+      var col = lvl === 'key' ? 'var(--accent)' : lvl === 'mid' ? 'var(--mid)' : 'var(--low)';
+      h += '<div class="maprow"><span class="lbl">บท ' + (i + 1) + '</span><div class="grow" style="height:10px;background:var(--track);border-radius:999px"><div style="height:10px;border-radius:999px;background:' + col + ';width:' + Math.round(n / max * 100) + '%"></div></div><span class="n">' + n + '</span>' +
         '<button class="step" data-act="map-dec" data-id="' + i + '" aria-label="ลดจำนวนข้อบท ' + (i + 1) + '">−</button><button class="step" data-act="map-inc" data-id="' + i + '" aria-label="เพิ่มจำนวนข้อบท ' + (i + 1) + '">+</button></div>';
     });
     h += '</div><button class="btn sm plain" data-act="map-ai" data-id="' + c.id + '" style="align-self:flex-start">วางตัวเลขจาก AI</button>' + (ui.aiOpen ? aiBox(c) : '') +
       '<a class="btn big" href="#today" data-act="map-done">สร้างแผนอ่านตามลำดับนี้</a>' +
-      '<button class="btn sm plain" data-act="map-clear" style="align-self:center;color:#B91C1C">ลบแผนที่ข้อสอบ (กลับไปอ่านตามลำดับบท)</button>';
+      '<button class="btn sm plain" data-act="map-clear" style="align-self:center;color:var(--red)">ลบแผนที่ข้อสอบ (กลับไปอ่านตามลำดับบท)</button>';
     return h;
   }
   function aiPrompt(c) {
@@ -400,11 +400,11 @@
     var due = RS.dueMistakes(S, d);
     var cleared = all.length - open.length;
     var h = '<div class="between"><div><div class="sub">ทวนซ้ำหลัง 1 · 3 · 7 วัน</div><h1>สมุดข้อผิด</h1></div><button class="btn red" data-act="mist-add">' + icon('plus', 18) + 'จดข้อผิด</button></div>';
-    h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="stats"><div><b style="color:#B91C1C">' + due.length + '</b><span class="sub" style="font-size:12px">ทวนวันนี้</span></div><div><b>' + open.length + '</b><span class="sub" style="font-size:12px">ยังค้าง</span></div><div><b style="color:#15803D">' + cleared + '</b><span class="sub" style="font-size:12px">ปลดแล้ว</span></div></div>';
+    h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="stats"><div><b style="color:var(--red)">' + due.length + '</b><span class="sub" style="font-size:12px">ทวนวันนี้</span></div><div><b>' + open.length + '</b><span class="sub" style="font-size:12px">ยังค้าง</span></div><div><b style="color:var(--green)">' + cleared + '</b><span class="sub" style="font-size:12px">ปลดแล้ว</span></div></div>';
     if (all.length) {
       var counts = REASONS.map(function (r) { return all.filter(function (m) { return m.reason === r.id; }).length; });
       var top = counts.indexOf(Math.max.apply(null, counts));
-      h += '<div class="between"><span style="font-size:12px;font-weight:600;color:#374151">ผิดเพราะอะไรบ่อยสุด</span>' + tipBtn('reasons') + '</div>' + tipBox('reasons') +
+      h += '<div class="between"><span style="font-size:12px;font-weight:600;color:var(--ink2)">ผิดเพราะอะไรบ่อยสุด</span>' + tipBtn('reasons') + '</div>' + tipBox('reasons') +
         '<div class="segs" style="height:10px">' + REASONS.map(function (r, i) { return counts[i] ? '<i style="flex:' + counts[i] + ' 1 0;height:10px;background:' + r.color + '"></i>' : ''; }).join('') + '</div>' +
         '<div class="legend">' + REASONS.map(function (r, i) { return '<span><b style="background:' + r.color + '"></b>' + r.label + ' ' + counts[i] + '</span>'; }).join('') + '</div>' +
         '<div class="sub" style="font-size:12px">' + adviceFor(REASONS[top].id) + '</div>';
@@ -419,7 +419,7 @@
     if (later.length) {
       h += '<h2>รอถึงรอบ (' + later.length + ')</h2><div class="card" style="padding:4px 14px">' + later.map(function (m) {
         var c = course(m.courseId) || { code: '?' };
-        return '<div class="between" style="min-height:48px;border-bottom:1px solid #F3F4F6;gap:10px"><div class="grow"><span class="code">' + esc(c.code) + ' · บท ' + m.chapter + '</span><div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.text) + '</div></div><span class="sub" style="font-size:12px;white-space:nowrap">' + RS.thDate(m.due) + '</span><button class="iconbtn" data-act="mist-del" data-id="' + m.id + '" aria-label="ลบข้อนี้">' + icon('close', 16) + '</button></div>';
+        return '<div class="between" style="min-height:48px;border-bottom:1px solid var(--line-soft);gap:10px"><div class="grow"><span class="code">' + esc(c.code) + ' · บท ' + m.chapter + '</span><div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.text) + '</div></div><span class="sub" style="font-size:12px;white-space:nowrap">' + RS.thDate(m.due) + '</span><button class="iconbtn" data-act="mist-del" data-id="' + m.id + '" aria-label="ลบข้อนี้">' + icon('close', 16) + '</button></div>';
       }).join('') + '</div>';
     }
     return h;
@@ -434,7 +434,7 @@
       '<div style="font-size:14px;line-height:1.55;white-space:pre-line">' + esc(m.text) + '</div>' +
       '<div class="dots"><span class="' + (m.stage >= 1 ? 'on' : '') + '">1 วัน</span><span class="' + (m.stage >= 2 ? 'on' : '') + '">3 วัน</span><span class="' + (m.stage >= 3 ? 'on' : '') + '">7 วัน</span></div>' +
       '<div class="sub" style="font-size:12px">ลองทำข้อนี้ใหม่โดยไม่ดูเฉลย แล้วตอบตามจริง</div>' +
-      '<div class="row"><button class="btn green grow" data-act="mist-right" data-id="' + m.id + '">ทำถูกแล้ว</button><button class="btn ghost grow" data-act="mist-wrong" data-id="' + m.id + '" style="color:#B91C1C;border-color:#FECACA">ยังผิดอยู่</button></div></div>';
+      '<div class="row"><button class="btn green grow" data-act="mist-right" data-id="' + m.id + '">ทำถูกแล้ว</button><button class="btn ghost grow" data-act="mist-wrong" data-id="' + m.id + '" style="color:var(--red);border-color:var(--red-line)">ยังผิดอยู่</button></div></div>';
   }
   function openMistakeForm(courseId, ch) {
     if (!S.courses.length) { toast('เพิ่มวิชาก่อน'); go('#course/new'); return; }
@@ -443,7 +443,7 @@
       '<div class="grid2"><label class="f">วิชา<select class="in" id="mCourse">' + S.courses.map(function (c) { return '<option value="' + c.id + '"' + (c.id === cid ? ' selected' : '') + '>' + esc(c.code) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f">บทที่<input class="in" id="mCh" type="number" min="1" inputmode="numeric" value="' + (ch || 1) + '"></label></div>' +
       '<label class="f">ผิดเรื่องอะไร (เขียนสั้น ๆ ด้วยคำของตัวเอง)<textarea class="in" id="mText" placeholder="เช่น จำสลับค่าเสื่อมราคา (เดบิต) กับค่าเสื่อมราคาสะสม (เครดิต)"></textarea></label>' +
-      '<div><div style="font-size:13px;font-weight:500;color:#374151;margin-bottom:6px">ผิดเพราะ</div><div class="seg" id="mReason" style="grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))">' +
+      '<div><div style="font-size:13px;font-weight:500;color:var(--ink2);margin-bottom:6px">ผิดเพราะ</div><div class="seg" id="mReason" style="grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))">' +
       REASONS.map(function (r, i) { return '<button type="button" data-act="m-reason" data-id="' + r.id + '" class="' + (i === 0 ? 'on' : '') + '" aria-pressed="' + (i === 0) + '">' + r.label + '</button>'; }).join('') + '</div></div>' +
       '<button class="btn big red" data-act="m-save">บันทึก (เด้งให้ทวนพรุ่งนี้)</button>';
     var picked = 'know';
@@ -478,7 +478,7 @@
       h += '<div class="card"><div class="between" style="font-size:13px;margin-bottom:8px"><b>คะแนนแต่ละชุด</b><span class="sub" style="font-size:12px">เส้นประ = เป้า ' + t + '%</span></div>' +
         '<div class="chart"><div class="target" style="bottom:' + Math.round(t * 1.3) + 'px"></div>' + c.mocks.map(function (m) {
           var v = Math.round(m.score / m.total * 100);
-          return '<div class="col"><span>' + v + '%</span><i style="height:' + Math.round(v * 1.3) + 'px;background:' + (v >= t ? '#15803D' : '#1E3A8A') + '"></i></div>';
+          return '<div class="col"><span>' + v + '%</span><i style="height:' + Math.round(v * 1.3) + 'px;background:' + (v >= t ? 'var(--green)' : 'var(--accent)') + '"></i></div>';
         }).join('') + '</div><div class="xl" style="margin-top:4px">' + c.mocks.map(function (m, i) { return '<span>ชุด ' + (m.set || i + 1) + '</span>'; }).join('') + '</div></div>';
     }
     var tm = S.timer && S.timer.courseId === c.id ? S.timer : null;
@@ -493,7 +493,7 @@
     }
     if (c.mocks.length) {
       h += '<h2>ประวัติ</h2><div class="card" style="padding:4px 14px">' + c.mocks.map(function (m, i) {
-        return '<div class="between" style="min-height:48px;border-bottom:1px solid #F3F4F6"><span>ชุด ' + (m.set || i + 1) + ' · ' + RS.thDate(m.date) + '</span><span class="row"><b>' + m.score + '/' + m.total + '</b><button class="iconbtn" data-act="mock-del" data-id="' + i + '" aria-label="ลบคะแนนชุดนี้">' + icon('close', 16) + '</button></span></div>';
+        return '<div class="between" style="min-height:48px;border-bottom:1px solid var(--line-soft)"><span>ชุด ' + (m.set || i + 1) + ' · ' + RS.thDate(m.date) + '</span><span class="row"><b>' + m.score + '/' + m.total + '</b><button class="iconbtn" data-act="mock-del" data-id="' + i + '" aria-label="ลบคะแนนชุดนี้">' + icon('close', 16) + '</button></span></div>';
       }).join('') + '</div>';
     }
     return h;
@@ -524,7 +524,7 @@
     var end = S.timer.start + S.timer.minutes * 60000;
     var left = Math.max(0, Math.round((end - Date.now()) / 1000));
     el.textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
-    el.style.color = left === 0 ? '#B91C1C' : '';
+    el.style.color = left === 0 ? 'var(--red)' : '';
     if (left === 0 && !S.timer.alerted) { S.timer.alerted = true; save(); toast('หมดเวลา! ส่งคำตอบแล้วกรอกคะแนน'); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); }
   }
 
@@ -540,9 +540,9 @@
       '<button class="btn" data-act="ics">ดาวน์โหลดไฟล์ปฏิทินเตือนอ่าน (.ics)</button>' +
       '<div class="sub" style="font-size:12px;line-height:1.6">เปิดไฟล์ในมือถือแล้วเลือกเพิ่มลงปฏิทิน ถ้าแก้วันสอบหรือเวลาเตือน ให้ดาวน์โหลดใหม่ (ลบปฏิทินเก่าก่อน)</div></div>' +
       '<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>ข้อมูล</b>' +
-      '<div class="sub" style="font-size:12px;line-height:1.6">ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น' + (memoryOnly ? ' <b style="color:#B91C1C">(ตอนนี้เบราว์เซอร์ไม่ให้บันทึก ข้อมูลจะหายเมื่อปิดหน้า)</b>' : '') + ' ถ้าจะย้ายเครื่องหรือล้างเบราว์เซอร์ ให้สำรองไฟล์ไว้ก่อน</div>' +
+      '<div class="sub" style="font-size:12px;line-height:1.6">ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น' + (memoryOnly ? ' <b style="color:var(--red)">(ตอนนี้เบราว์เซอร์ไม่ให้บันทึก ข้อมูลจะหายเมื่อปิดหน้า)</b>' : '') + ' ถ้าจะย้ายเครื่องหรือล้างเบราว์เซอร์ ให้สำรองไฟล์ไว้ก่อน</div>' +
       '<div class="row"><button class="btn ghost grow" data-act="export">สำรองข้อมูล</button><label class="btn ghost grow" style="cursor:pointer">นำเข้าข้อมูล<input type="file" id="importFile" accept="application/json,.json" class="sr"></label></div>' +
-      '<button class="btn plain" data-act="reset" style="color:#B91C1C">ลบข้อมูลทั้งหมด</button></div>' +
+      '<button class="btn plain" data-act="reset" style="color:var(--red)">ลบข้อมูลทั้งหมด</button></div>' +
       '<div class="note gray">วิธีติดตั้งบนมือถือ: เปิดหน้านี้ใน Chrome (Android) แล้วเลือก "เพิ่มลงในหน้าจอหลัก" หรือใน Safari (iPhone) กดปุ่มแชร์ → "เพิ่มไปยังหน้าจอโฮม"</div>';
   }
   function download(name, text, type) {
