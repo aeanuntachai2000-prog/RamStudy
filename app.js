@@ -342,7 +342,7 @@
     var c = { start: v.start, examDate: v.examDate, difficulty: v.difficulty };
     var ph = RS.phases(c);
     if (ph.total < 1) { el.innerHTML = '<div class="note red">วันสอบต้องอยู่หลังวันเริ่มอ่าน</div>'; return; }
-    var txt = 'เหลือ ' + ph.total + ' วัน\nรอบ 1 อ่าน + โจทย์ท้ายบท ' + ph.days[0] + ' วัน (' + v.chapters + ' บท)\nรอบ 2 ทวนโดยเขียนสรุป ' + ph.days[1] + ' วัน\nรอบ 3 ข้อสอบเก่า + สอบจำลอง ' + ph.days[2] + ' วัน' + (ph.hasEve ? '\nวันก่อนสอบ: ทวนเบา ๆ' : '');
+    var txt = 'เหลือ ' + ph.total + ' วัน\nรอบ 1 อ่าน + โจทย์ท้ายบท ' + ph.days[0] + ' วัน (' + v.chapters + ' บท)' + (v.format === 'mcq' ? '\nรอบ 2 ทวนโดยเขียนสรุป ' : '\nรอบ 2 ทวนโดยเขียนตอบจากความจำ ') + ph.days[1] + ' วัน\nรอบ 3 ข้อสอบเก่า + สอบจำลอง ' + ph.days[2] + ' วัน' + (ph.hasEve ? '\nวันก่อนสอบ: ทวนเบา ๆ' : '');
     var warn = '<div class="sub" style="font-size:12px;margin-top:6px">แอปจะใส่งานวิชานี้ลงในเวลาอ่านต่อวันที่ตั้งไว้ (วันทำงาน ' + S.settings.weekdayMins + ' นาที · เสาร์-อาทิตย์ ' + S.settings.weekendMins + ' นาที) สลับกับวิชาอื่นให้เอง</div>';
     el.innerHTML = '<div class="note blue"><b>แอปจะวางแผนให้แบบนี้</b><div class="segs" style="margin:8px 0">' +
       '<i style="flex:' + ph.days[0] + ' 1 0;background:var(--accent)"></i><i style="flex:' + (ph.days[1] || 0.01) + ' 1 0;background:var(--amber)"></i><i style="flex:' + (ph.days[2] || 0.01) + ' 1 0;background:var(--green)"></i></div>' +
