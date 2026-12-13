@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.8';
+  var VERSION = '1.9';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -122,11 +122,26 @@
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
   function nav(active) {
-    var items = [['today', 'home', 'วันนี้'], ['plan', 'plan', 'แผน'], ['mistakes', 'mist', 'ข้อผิด'], ['mock', 'mock', 'สอบจำลอง'], ['degree', 'cap', 'หลักสูตร'], ['settings', 'gear', 'ตั้งค่า']];
+    var due = RS.dueMistakes(S, today()).length;
+    var prac = ui.practiceTab || 'mistakes';
+    var items = [
+      ['today', 'home', 'วันนี้', ['today']],
+      ['plan', 'plan', 'แผน', ['plan', 'course', 'map', 'chapters']],
+      [prac, 'mist', 'ฝึก', ['mistakes', 'mock'], due],
+      ['degree', 'cap', 'หลักสูตร', ['degree']],
+      ['settings', 'gear', 'ตั้งค่า', ['settings']]
+    ];
     $('#nav').innerHTML = items.map(function (it) {
-      var on = it[0] === active || (active === 'course' && it[0] === 'plan') || (active === 'map' && it[0] === 'plan') || (active === 'chapters' && it[0] === 'plan');
-      return '<a href="#' + it[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + icon(it[1]) + it[2] + '</a>';
+      var on = it[3].indexOf(active) >= 0;
+      var badge = it[4] ? '<span class="badge" aria-label="ข้อผิดถึงรอบ ' + it[4] + ' ข้อ">' + (it[4] > 9 ? '9+' : it[4]) + '</span>' : '';
+      return '<a href="#' + it[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '><span class="ic">' + icon(it[1]) + badge + '</span>' + it[2] + '</a>';
     }).join('');
+  }
+  function practiceTabs(active) {
+    var due = RS.dueMistakes(S, today()).length;
+    return '<div class="seg" role="tablist" aria-label="ฝึก" style="margin-bottom:2px">' +
+      '<a role="tab" href="#mistakes" class="segl' + (active === 'mistakes' ? ' on' : '') + '" aria-selected="' + (active === 'mistakes') + '">ข้อผิด' + (due ? ' (' + due + ')' : '') + '</a>' +
+      '<a role="tab" href="#mock" class="segl' + (active === 'mock' ? ' on' : '') + '" aria-selected="' + (active === 'mock') + '">สอบจำลอง</a></div>';
   }
 
   // ---------- หน้า: วันนี้ ----------
@@ -554,7 +569,7 @@
     var open = all.filter(function (m) { return !m.cleared; });
     var due = RS.dueMistakes(S, d);
     var cleared = all.length - open.length;
-    var h = '<div class="between"><div><div class="sub">ทวนซ้ำหลัง 1 · 3 · 7 วัน</div><h1>สมุดข้อผิด</h1></div><button class="btn red" data-act="mist-add">' + icon('plus', 18) + 'จดข้อผิด</button></div>';
+    var h = practiceTabs('mistakes') + '<div class="between"><div><div class="sub">ทวนซ้ำหลัง 1 · 3 · 7 วัน</div><h1>สมุดข้อผิด</h1></div><button class="btn red" data-act="mist-add">' + icon('plus', 18) + 'จดข้อผิด</button></div>';
     h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="stats"><div><b style="color:var(--red)">' + due.length + '</b><span class="sub" style="font-size:12px">ทวนวันนี้</span></div><div><b>' + open.length + '</b><span class="sub" style="font-size:12px">ยังค้าง</span></div><div><b style="color:var(--green)">' + cleared + '</b><span class="sub" style="font-size:12px">ปลดแล้ว</span></div></div>';
     if (all.length) {
       var counts = REASONS.map(function (r) { return all.filter(function (m) { return m.reason === r.id; }).length; });
@@ -618,7 +633,7 @@
 
   // ---------- หน้า: สอบจำลอง ----------
   function viewMock() {
-    var h = '<div><div class="sub">จับเวลาเหมือนจริง · ห้ามเปิดหนังสือ</div><h1>สอบจำลอง</h1></div>';
+    var h = practiceTabs('mock') + '<div><div class="sub">จับเวลาเหมือนจริง · ห้ามเปิดหนังสือ</div><h1>สอบจำลอง</h1></div>';
     if (!S.courses.length) return h + '<div class="card empty">เพิ่มวิชาก่อน แล้วค่อยมาบันทึกคะแนน</div>';
     if (!course(ui.mockCourse)) ui.mockCourse = (RS.nextExam(S, today()) || S.courses[0]).id;
     var c = course(ui.mockCourse);
@@ -860,6 +875,7 @@
     var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, chapters: function () { return viewChapters(r.id); }, mistakes: viewMistakes, mock: viewMock, degree: viewDegree, settings: viewSettings };
     var v = views[r.name] || viewToday;
     $('#app').innerHTML = v();
+    if (r.name === 'mistakes' || r.name === 'mock') ui.practiceTab = r.name;
     nav(r.name);
     if (r.name === 'course') updatePreview();
     clearInterval(timerInt);
