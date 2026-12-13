@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.5';
+  var VERSION = '1.6';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -181,7 +181,7 @@
     plan.tasks.forEach(function (t) {
       var c = course(t.courseId) || { code: '?' };
       var on = plan.done.indexOf(t.id) >= 0;
-      var phase = t.own ? 'อ่านเอง' : { read: 'รอบ 1 อ่าน + โจทย์', review: 'รอบ 2 ทวน', mock: 'รอบ 3 สอบจำลอง', eve: 'วันก่อนสอบ', recap: 'รอบ 3 ทวน' }[t.kind];
+      var phase = t.clip ? 'ดูคลิป' : t.own ? 'อ่านเอง' : { read: 'รอบ 1 อ่าน + โจทย์', review: 'รอบ 2 ทวน', mock: 'รอบ 3 สอบจำลอง', eve: 'วันก่อนสอบ', recap: 'รอบ 3 ทวน' }[t.kind];
       var lvl = t.ch ? RS.chapterLevel(c, t.ch) : '';
       h += '<div class="task' + (on ? ' done' : '') + '"><button class="check' + (on ? ' on' : '') + '" data-act="task" data-id="' + esc(t.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'ยกเลิกติ๊ก' : 'ทำเสร็จแล้ว') + ': ' + esc(t.title) + '">' + (on ? icon('check', 18, '#fff') : '') + '</button>' +
         '<div class="grow"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="code">' + esc(c.code) + '</span><span class="chip">' + phase + '</span>' + (lvl === 'key' ? '<span class="chip" style="background:var(--accent-bg);color:var(--accent)">บทออกบ่อย</span>' : '') + '</div><div class="t">' + esc(t.title) + '</div>' + (t.sub ? '<div class="sub" style="font-size:12px">' + esc(t.sub) + '</div>' : '') + '</div>' +
@@ -236,32 +236,84 @@
   function openOwnRead(cid, kind) {
     if (!S.courses.length) { toast('เพิ่มวิชาก่อน'); go('#course/new'); return; }
     var c = course(cid) || course(ui.ownCourse) || (RS.nextExam(S, today()) || S.courses[0]);
+    if (ui.ownCourse !== c.id) ui.clipSel = [];
     ui.ownCourse = c.id;
     kind = kind || ui.ownKind || 'read';
+    if (ui.ownKind !== kind) ui.clipSel = [];
     ui.ownKind = kind;
+    var sel = ui.clipSel || (ui.clipSel = []);
     var html = '<div class="between"><h2 style="margin:0">อ่านเองวันนี้</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
       '<label class="f">วิชา<select class="in" id="ownCourse">' + S.courses.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + esc(x.code) + (x.name ? ' ' + esc(x.name) : '') + '</option>'; }).join('') + '</select></label>' +
-      '<div class="seg" role="group" aria-label="ทำอะไร">' + [['read', 'อ่าน + ทำโจทย์'], ['review', 'ทวน']].map(function (x) {
+      '<div class="seg" role="group" aria-label="ทำอะไร">' + [['read', 'อ่าน + โจทย์'], ['review', 'ทวน'], ['clip', 'ดูคลิป']].map(function (x) {
         return '<button type="button" data-act="own-kind" data-id="' + x[0] + '" class="' + (kind === x[0] ? 'on' : '') + '" aria-pressed="' + (kind === x[0]) + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
-      '<div class="sub" style="font-size:12px">เลือกบท' + (kind === 'review' ? ' (ทวนได้เฉพาะบทที่อ่านแล้ว)' : '') + '</div>' +
+      '<div class="sub" style="font-size:12px">' + (kind === 'clip' ? 'คลิปนี้สอนบทไหนบ้าง (เลือกได้หลายบท)' : 'เลือกบท' + (kind === 'review' ? ' (ทวนได้เฉพาะบทที่อ่านแล้ว)' : '')) + '</div>' +
       '<div class="chgrid">' + c.read.map(function (r, i) {
         var ch = i + 1, rv = c.reviewed[i], lvl = RS.chapterLevel(c, ch);
         var dis = kind === 'review' && !r;
+        var picked = kind === 'clip' && sel.indexOf(ch) >= 0;
         var st = rv ? 'ทวนแล้ว' : r ? 'อ่านแล้ว' : 'ยังไม่อ่าน';
-        return '<button type="button" class="chbtn' + (r ? ' read' : '') + (rv ? ' rev' : '') + (lvl === 'key' ? ' key' : '') + '" data-act="own-ch" data-id="' + ch + '"' + (dis ? ' disabled' : '') + ' aria-label="บทที่ ' + ch + ' ' + st + (lvl === 'key' ? ' บทออกบ่อย' : '') + '"><b>' + ch + '</b><span>' + (rv ? 'ทวนแล้ว' : r ? 'อ่านแล้ว' : lvl === 'key' ? 'ออกบ่อย' : '') + '</span></button>';
+        return '<button type="button" class="chbtn' + (r ? ' read' : '') + (rv ? ' rev' : '') + (lvl === 'key' ? ' key' : '') + (picked ? ' picked' : '') + '" data-act="own-ch" data-id="' + ch + '"' + (dis ? ' disabled' : '') + (kind === 'clip' ? ' aria-pressed="' + picked + '"' : '') + ' aria-label="บทที่ ' + ch + ' ' + st + (lvl === 'key' ? ' บทออกบ่อย' : '') + '"><b>' + ch + '</b><span>' + (picked ? 'เลือกแล้ว' : rv ? 'ทวนแล้ว' : r ? 'อ่านแล้ว' : lvl === 'key' ? 'ออกบ่อย' : '') + '</span></button>';
       }).join('') + '</div>' +
-      '<div class="legend"><span><b style="background:var(--green-btn)"></b>อ่านแล้ว</span><span><b style="border:2px solid var(--accent);background:transparent"></b>บทออกบ่อย</span></div>';
+      '<div class="legend"><span><b style="background:var(--green-btn)"></b>อ่านแล้ว</span><span><b style="border:2px solid var(--accent);background:transparent"></b>บทออกบ่อย</span></div>' +
+      (kind === 'clip' ?
+        '<div class="note gray" style="font-size:12px">ดูให้ได้ผล: เปิด 1.25–1.5 เท่า · จดจุดที่อาจารย์เน้น · ดูจบแล้วปิดคลิป เขียนสรุปจากความจำ แล้วทำโจทย์ของเรื่องนั้นทันที</div>' +
+        '<label class="f">จุดที่อาจารย์เน้น (ไม่ใส่ก็ได้)<textarea class="in" id="clipNote" placeholder="เช่น อาจารย์บอกว่าเรื่อง NPV ออกทุกปี ให้แม่นสูตร">' + esc(ui.clipNote || '') + '</textarea></label>' +
+        '<button class="btn big" data-act="clip-done"' + (sel.length ? '' : ' disabled style="opacity:.5"') + '>ดูจบแล้ว' + (sel.length ? ' (บท ' + sel.slice().sort(function (a, b) { return a - b; }).join(', ') + ')' : '') + '</button>' : '');
     openModal(html, {
-      'own-kind': function (el) { ui.ownKind = el.dataset.id; openOwnRead(ui.ownCourse, ui.ownKind); },
+      'own-kind': function (el) { keepClipNote(); openOwnRead(ui.ownCourse, el.dataset.id); },
       'own-ch': function (el) {
         var ch = +el.dataset.id;
+        if (kind === 'clip') {
+          keepClipNote();
+          var i = sel.indexOf(ch); if (i >= 0) sel.splice(i, 1); else sel.push(ch);
+          openOwnRead(c.id, 'clip'); return;
+        }
         var t = kind === 'read' ?
           { id: c.id + ':read:' + ch, courseId: c.id, kind: 'read', ch: ch, title: 'อ่านบทที่ ' + ch + ' + ทำโจทย์ท้ายบท', mins: 45, own: true } :
           { id: c.id + ':review:' + ch, courseId: c.id, kind: 'review', ch: ch, title: 'ทวนบทที่ ' + ch, mins: 20, own: true };
         if (kind === 'read' && c.read[ch - 1]) t.title = 'อ่านบทที่ ' + ch + ' อีกรอบ';
         confirmStudy(t, true);
+      },
+      'clip-done': function () { keepClipNote(); if (sel.length) confirmClip(c, sel.slice().sort(function (a, b) { return a - b; }), (ui.clipNote || '').trim()); }
+    });
+  }
+  function keepClipNote() { var n = $('#clipNote'); if (n) ui.clipNote = n.value; }
+
+  // ดูคลิปจบ: ถ้าเขียนสรุป + ทำโจทย์แล้ว นับว่าอ่านบทนั้นแล้ว ถ้าดูอย่างเดียว บันทึกว่าดูคลิป (นับวันที่อ่านติดกัน แต่ยังไม่นับว่าอ่านแล้ว)
+  function confirmClip(c, chs, note) {
+    var label = 'บท ' + chs.join(', ');
+    function saveNote() {
+      if (!note) return;
+      c.notes = c.notes || [];
+      c.notes.push({ date: today(), chs: chs, text: note });
+    }
+    function done(full) {
+      var plan = RS.dayPlan(S, today());
+      if (full) {
+        chs.forEach(function (ch) {
+          var id = c.id + ':read:' + ch;
+          if (!plan.tasks.some(function (x) { return x.id === id; })) plan.tasks.push({ id: id, courseId: c.id, kind: 'read', ch: ch, title: 'ดูคลิป + ทำโจทย์บทที่ ' + ch, mins: 45, own: true, clip: true });
+          if (plan.done.indexOf(id) < 0) plan.done.push(id);
+          c.read[ch - 1] = true;
+        });
+      } else {
+        var id2 = c.id + ':clip:' + Date.now().toString(36);
+        plan.tasks.push({ id: id2, courseId: c.id, kind: 'clip', chs: chs, title: 'ดูคลิป ' + label, sub: 'ยังต้องเขียนสรุป + ทำโจทย์ (แอปยังจัดงานบทนี้ให้)', mins: 60, own: true, clip: true });
+        plan.done.push(id2);
       }
+      saveNote();
+      ui.clipSel = []; ui.clipNote = '';
+      save(); closeModal(); render();
+      toast(full ? 'นับว่าอ่าน ' + label + ' แล้ว แอปจะปรับแผนให้' : 'บันทึกว่าดูคลิปแล้ว อย่าลืมทำโจทย์ของ ' + label);
+    }
+    openModal('<h2 style="margin:0">ดูคลิป ' + esc(c.code) + ' ' + esc(label) + ' จบแล้ว</h2>' +
+      '<p style="margin:0;line-height:1.6">ปิดคลิปแล้ว<b>เขียนสรุปจากความจำ และทำโจทย์ของเรื่องนี้</b>แล้วหรือยัง? ถ้าทำแล้ว แอปจะนับว่าบทนี้อ่านแล้ว</p>' +
+      '<button class="btn big" data-act="c-full">ทำครบแล้ว นับว่าอ่านแล้ว</button>' +
+      '<button class="btn big ghost" data-act="c-watch">ดูอย่างเดียว ยังไม่ได้ทำโจทย์</button>' +
+      '<button class="btn big plain" data-act="m-close">ยกเลิก</button>', {
+      'c-full': function () { done(true); },
+      'c-watch': function () { done(false); }
     });
   }
   // ถามเรื่องเขียนสรุปจากความจำก่อนนับว่าเสร็จ (ใช้ทั้งงานในแผนและงานที่อ่านเอง)
@@ -302,7 +354,14 @@
         '<button class="btn sm ' + (r ? 'green' : 'plain') + '" data-act="ch-read" data-id="' + ch + '" aria-pressed="' + r + '">' + (r ? icon('check', 14, '#fff') + 'อ่านแล้ว' : 'อ่านแล้ว?') + '</button>' +
         '<button class="btn sm ' + (rv ? 'green' : 'plain') + '" data-act="ch-rev" data-id="' + ch + '" aria-pressed="' + rv + '"' + (r ? '' : ' disabled style="opacity:.4"') + '>' + (rv ? icon('check', 14, '#fff') + 'ทวนแล้ว' : 'ทวนแล้ว?') + '</button></div>';
     }
-    return h + '</div>';
+    h += '</div>';
+    var notes = (c.notes || []).slice().reverse();
+    h += '<h2>จุดที่อาจารย์เน้น (' + notes.length + ')</h2>';
+    if (!notes.length) h += '<div class="card empty" style="padding:16px">ยังไม่มี จดได้ตอนกด "อ่านเองวันนี้ → ดูคลิป"</div>';
+    else h += '<div class="card" style="padding:4px 14px">' + notes.map(function (n, i) {
+      return '<div class="between" style="min-height:48px;border-bottom:1px solid var(--line-soft);align-items:flex-start;padding:8px 0;gap:8px"><div class="grow"><span class="code">บท ' + n.chs.join(', ') + '</span> <span class="sub" style="font-size:11px">' + RS.thDate(n.date) + '</span><div style="font-size:14px;line-height:1.5;white-space:pre-line">' + esc(n.text) + '</div></div><button class="iconbtn" data-act="note-del" data-id="' + (notes.length - 1 - i) + '" aria-label="ลบโน้ตนี้">' + icon('close', 16) + '</button></div>';
+    }).join('') + '</div>';
+    return h;
   }
 
   // ---------- หน้า: แผน ----------
@@ -710,6 +769,7 @@
       case 'hide-tip': S.ui.tipHidden = today(); save(); render(); break;
       case 'task': onTask(id); break;
       case 'own-open': openOwnRead(); break;
+      case 'note-del': c = course(r.id); c.notes.splice(+id, 1); save(); render(); break;
       case 'ch-read': case 'ch-rev':
         c = course(r.id); var ci = +id - 1;
         if (act === 'ch-read') { c.read[ci] = !c.read[ci]; if (!c.read[ci]) c.reviewed[ci] = false; }

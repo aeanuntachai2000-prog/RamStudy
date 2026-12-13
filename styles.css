@@ -138,3 +138,5 @@ input.in[type=number]::-webkit-inner-spin-button, input.in[type=number]::-webkit
 .chbtn.read { background: var(--green-bg); }
 .chbtn.read span { color: var(--green-text); }
 .chbtn:disabled { opacity: .35; cursor: default; }
+.chbtn.picked { background: var(--btn); border-color: var(--btn); color: #fff; }
+.chbtn.picked span { color: #fff; }

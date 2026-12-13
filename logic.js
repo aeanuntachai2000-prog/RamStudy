@@ -194,7 +194,7 @@
     var courses = (state.courses || []).slice().sort(function (a, b) { return a.examDate < b.examDate ? -1 : 1; });
     courses.forEach(function (c) {
       if (phaseOf(c, day) === 'eve' && day >= c.start) {
-        tasks.push({ id: c.id + ':eve', courseId: c.id, kind: 'eve', title: 'ทวนสรุป + ข้อผิดที่ค้าง ไม่อ่านเนื้อหาใหม่', mins: 60 });
+        tasks.push({ id: c.id + ':eve', courseId: c.id, kind: 'eve', title: 'ทวนสรุป + ข้อผิดที่ค้าง ไม่อ่านเนื้อหาใหม่', sub: (c.notes && c.notes.length) ? 'ทวนจุดที่อาจารย์เน้น ' + c.notes.length + ' ข้อ (หน้าแผน → รายการบท)' : '', mins: 60 });
         used += 60;
       }
     });
