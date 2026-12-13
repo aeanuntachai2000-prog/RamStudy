@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.7';
+  var VERSION = '1.7.1';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;

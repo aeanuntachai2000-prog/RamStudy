@@ -19,7 +19,7 @@
           ['ACC1101', 'ACC1102', 'ECO1121', 'ECO1122', 'ENS3202', 'FIN2101', 'LAW2116', 'MGT2101', 'MGT2102', 'MGT3101', 'MGT3102', 'MKT2101', 'STA2016'], 3) },
         { id: 'major', name: 'วิชาเอกบังคับ', required: 48, courses: list(
           ['ACC2201', 'ACC2202', 'ACC3200', 'ACC3205', 'ACC3211', 'ACC3212', 'ACC3220', 'ACC4200', 'ACC4203', 'ACC4209', 'ACC4246', 'ACC4252', 'FIN2202', 'FIN3205', 'FIN3208', 'FIN3211'], 3)
-          .concat([{ code: 'ACC3240', cr: 0, note: 'บังคับไม่นับหน่วยกิต' }]) },
+          .concat([{ code: 'ACC3240', cr: 3, note: 'ผล S/U ไม่คิดในเกรดเฉลี่ย' }]) },
         { id: 'elective', name: 'วิชาเอกเลือก (เลือกเรียน 2 วิชา)', required: 6, pick: 2, courses: list(
           ['FIN3204', 'FIN3206', 'FIN3207', 'FIN3209', 'FIN3210', 'FIN3212', 'FIN3318', 'FIN4213', 'FIN4314', 'FIN4315', 'FIN4316', 'FIN4317', 'FIN4319', 'FIN4320', 'FIN4321', 'FIN4322', 'FIN4323', 'FIN4324', 'FIN4325'], 3) },
         { id: 'free', name: 'วิชาเลือกเสรี', required: 6, custom: true, courses: [] }
