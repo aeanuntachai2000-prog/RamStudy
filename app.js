@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.6';
+  var VERSION = '1.7';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -48,6 +48,7 @@
     fire: '<path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z"/>',
     warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v5"/>',
     bulb: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
   };
   function icon(name, size, stroke) {
@@ -121,7 +122,7 @@
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 
   function nav(active) {
-    var items = [['today', 'home', 'วันนี้'], ['plan', 'plan', 'แผน'], ['mistakes', 'mist', 'ข้อผิด'], ['mock', 'mock', 'สอบจำลอง'], ['settings', 'gear', 'ตั้งค่า']];
+    var items = [['today', 'home', 'วันนี้'], ['plan', 'plan', 'แผน'], ['mistakes', 'mist', 'ข้อผิด'], ['mock', 'mock', 'สอบจำลอง'], ['degree', 'cap', 'หลักสูตร'], ['settings', 'gear', 'ตั้งค่า']];
     $('#nav').innerHTML = items.map(function (it) {
       var on = it[0] === active || (active === 'course' && it[0] === 'plan') || (active === 'map' && it[0] === 'plan') || (active === 'chapters' && it[0] === 'plan');
       return '<a href="#' + it[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + icon(it[1]) + it[2] + '</a>';
@@ -712,6 +713,116 @@
     if (left === 0 && !S.timer.alerted) { S.timer.alerted = true; save(); toast('หมดเวลา! ส่งคำตอบแล้วกรอกคะแนน'); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); }
   }
 
+  // ---------- หน้า: หลักสูตร / GPA ----------
+  var D = window.RSDeg;
+  function degree() {
+    if (!S.degree) { S.degree = { template: 'acc-fin-2564', grades: {}, extra: [], expect: {}, target: 2.5 }; save(); }
+    S.degree.grades = S.degree.grades || {}; S.degree.extra = S.degree.extra || []; S.degree.expect = S.degree.expect || {};
+    return S.degree;
+  }
+  function inPlanCodes() { return S.courses.map(function (c) { return D.norm(c.code); }); }
+  function gradeSelect(code, val, cls) {
+    return '<select class="in gsel ' + (cls || '') + '" data-code="' + code + '" aria-label="เกรด ' + D.pretty(code) + '" style="width:96px;height:40px;flex-shrink:0">' +
+      '<option value="">—</option>' + D.GRADES.map(function (g) { return '<option' + (g === val ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select>';
+  }
+  function gradeWord(avg) {
+    if (avg <= 0) return 'ได้แน่นอน แม้จะได้ D ทุกวิชาที่เหลือ';
+    if (avg > 4) return 'เป็นไปไม่ได้แล้ว (ต้องเฉลี่ยเกิน 4.00)';
+    var steps = [[1, 'D'], [1.5, 'D+'], [2, 'C'], [2.5, 'C+'], [3, 'B'], [3.5, 'B+'], [4, 'A']];
+    for (var i = 0; i < steps.length; i++) if (avg <= steps[i][0] + 1e-9) return 'เฉลี่ยประมาณ ' + steps[i][1] + ' ขึ้นไปทุกวิชา';
+    return '';
+  }
+  function viewDegree() {
+    var deg = degree(), t = D.template(deg), s = D.summary(deg);
+    var inPlan = inPlanCodes();
+    var h = '<div class="between"><div><div class="sub">' + esc(t.name) + '</div><h1>หลักสูตร</h1></div><button class="btn ghost sm" data-act="deg-import">วางรายการเกรด</button></div>';
+    h += '<section class="hero" aria-label="เกรดเฉลี่ยสะสม"><div class="lt">เกรดเฉลี่ยสะสม (GPA)</div>' +
+      '<div class="row" style="align-items:flex-end;gap:14px"><div class="big">' + (s.gpa == null ? '—' : s.gpa.toFixed(2)) + '</div><div style="padding-bottom:4px"><div style="font-size:16px;font-weight:600">ผ่าน ' + s.earned + '/' + s.total + ' หน่วยกิต</div><div class="lt">เหลือ ' + s.remaining + ' หน่วยกิต · คิดเกรดจาก ' + s.gpaCr + ' หน่วยกิต</div></div></div>' +
+      '<div class="bar"><i style="width:' + Math.round(s.earned / s.total * 100) + '%"></i></div></section>';
+    if (!Object.keys(deg.grades).length) {
+      h += '<div class="note blue">ยังไม่มีเกรด เลือกเกรดทีละวิชาด้านล่าง หรือกด <b>วางรายการเกรด</b> แล้ววางทีเดียวทั้งหมด เช่น "ENG1002 D, HPR1001 A, ..."</div>';
+    }
+
+    // เทอมนี้: วิชาที่อยู่ในแผนอ่านแต่ยังไม่มีเกรด
+    var cur = inPlan.filter(function (code) { return !deg.grades[code]; });
+    if (cur.length) {
+      var proj = D.projected(deg, deg.expect);
+      h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between"><b>เทอมนี้ (กำลังเรียน)</b><span class="sub" style="font-size:12px">ถ้าได้เกรดตามนี้</span></div>' +
+        cur.map(function (code) {
+          return '<div class="between" style="min-height:44px"><span><b>' + D.pretty(code) + '</b></span>' +
+            '<select class="in esel" data-code="' + code + '" aria-label="คาดว่าจะได้ ' + D.pretty(code) + '" style="width:96px;height:40px">' + '<option value="">คาดว่า…</option>' + ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'F'].map(function (g) { return '<option' + (deg.expect[code] === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></div>';
+        }).join('') +
+        '<div class="note ' + (proj != null && s.gpa != null && proj < s.gpa ? 'amber' : 'gray') + '" style="margin-top:2px">GPA หลังเทอมนี้ ≈ <b>' + (proj == null ? '—' : proj.toFixed(2)) + '</b>' + (s.gpa != null && proj != null ? ' (ตอนนี้ ' + s.gpa.toFixed(2) + ')' : '') + '</div></div>';
+    }
+
+    // เป้าหมาย GPA ตอนจบ
+    var need = D.neededAvg(deg, +deg.target || 2.5);
+    h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between"><b>เป้า GPA ตอนจบ</b><select class="in" id="degTarget" style="width:96px;height:40px">' +
+      [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5].map(function (v) { return '<option value="' + v + '"' + (+deg.target === v ? ' selected' : '') + '>' + v.toFixed(2) + '</option>'; }).join('') + '</select></div>' +
+      (need == null ? '<div class="sub">ครบหลักสูตรแล้ว</div>' : '<div style="font-size:14px;line-height:1.6">อีก ' + s.remaining + ' หน่วยกิตที่เหลือ ต้องได้เกรดเฉลี่ย <b>' + Math.max(0, need).toFixed(2) + '</b><br><span class="sub">' + gradeWord(need) + '</span></div>') +
+      '<div class="sub" style="font-size:11px">เกณฑ์ GPA ขั้นต่ำสำหรับการจบ ให้เช็กกับข้อบังคับของมหาวิทยาลัย</div></div>';
+
+    // หมวดวิชา
+    D.groups(deg).forEach(function (g) {
+      var gs = s.groups.filter(function (x) { return x.id === g.id; })[0];
+      var rows = g.courses;
+      var hideMore = false;
+      if (g.pick && !ui.showElec) {
+        var shown = rows.filter(function (c) { return deg.grades[c.code] || inPlan.indexOf(c.code) >= 0; });
+        hideMore = shown.length < rows.length;
+        rows = shown;
+      }
+      h += '<div class="card" style="padding:12px 14px 6px"><div class="between"><b>' + esc(g.name) + '</b><span class="sub" style="font-size:12px">' + gs.got + '/' + g.required + ' หน่วยกิต' + (g.pick ? ' · เลือกแล้ว ' + gs.count + '/' + g.pick + ' วิชา' : '') + '</span></div>' +
+        '<div class="bar" style="height:6px;margin:8px 0 4px"><i style="width:' + Math.min(100, Math.round(gs.got / g.required * 100)) + '%"></i></div>';
+      rows.forEach(function (c) {
+        var gr = deg.grades[c.code] || '';
+        var st = gr ? (D.passed(gr) ? '' : '<span class="chip" style="background:var(--red-bg);color:var(--red-text)">ยังไม่ผ่าน</span>') : (inPlan.indexOf(c.code) >= 0 ? '<span class="chip" style="background:var(--accent-bg);color:var(--accent)">กำลังเรียน</span>' : '');
+        h += '<div class="between" style="min-height:48px;border-top:1px solid var(--line-soft);gap:8px"><div class="grow"><b style="font-size:15px">' + D.pretty(c.code) + '</b> <span class="sub" style="font-size:12px">' + c.cr + ' หน่วยกิต' + (c.note ? ' · ' + esc(c.note) : '') + '</span> ' + st + '</div>' +
+          (c.custom ? '<button class="iconbtn" style="width:36px;height:36px" data-act="deg-del" data-id="' + c.code + '" aria-label="ลบ ' + D.pretty(c.code) + '">' + icon('close', 14) + '</button>' : '') +
+          gradeSelect(c.code, gr) + '</div>';
+      });
+      if (g.pick) h += '<button class="btn sm plain" data-act="deg-elec" style="margin:6px 0">' + (ui.showElec ? 'ซ่อนวิชาที่ยังไม่ได้เลือก' : 'ดูวิชาเอกเลือกทั้งหมด (' + g.courses.length + ')') + '</button>';
+      if (g.custom) h += '<button class="btn sm plain" data-act="deg-add" data-id="' + g.id + '" style="margin:6px 0">' + icon('plus', 16) + 'เพิ่มวิชา</button>';
+      if (g.custom && !g.courses.length) h += '<div class="sub" style="font-size:12px;padding-bottom:6px">ยังไม่มี กดเพิ่มวิชาที่ลงเป็นวิชาเลือกเสรี</div>';
+      h += '</div>';
+    });
+    h += '<div class="sub" style="font-size:12px;line-height:1.6">วิชาเลือกเสรี 6 หน่วยกิตคิดจาก 132 − 33 − 39 − 54 ถ้าด้านหลังแบบตรวจสอบมีเงื่อนไขอื่น บอกได้ จะปรับให้ · เกรดเก็บไว้ในเครื่องนี้เท่านั้น สำรองได้ในหน้าตั้งค่า</div>';
+    return h;
+  }
+  function openDegImport() {
+    openModal('<div class="between"><h2 style="margin:0">วางรายการเกรด</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+      '<p class="sub" style="margin:0;line-height:1.6">รูปแบบ: รหัสวิชา ตามด้วยเกรด คั่นด้วยจุลภาคหรือขึ้นบรรทัดใหม่ เช่น<br>ENG1002 D, HPR 1001 A, ACC3240 S</p>' +
+      '<textarea class="in" id="degPaste" style="min-height:140px" placeholder="ENG1002 D, HPR1001 A, ..."></textarea>' +
+      '<button class="btn big" data-act="deg-apply">ใช้เกรดเหล่านี้</button>', {
+      'deg-apply': function () {
+        var deg = degree();
+        var got = D.parseGrades($('#degPaste').value);
+        var codes = Object.keys(got);
+        if (!codes.length) { toast('ไม่พบรหัสวิชากับเกรด ลองดูรูปแบบตัวอย่าง'); return; }
+        var unknown = [];
+        codes.forEach(function (code) {
+          if (!D.findCourse(deg, code)) { deg.extra.push({ code: code, cr: 3, group: 'free' }); unknown.push(D.pretty(code)); }
+          deg.grades[code] = got[code];
+        });
+        save(); closeModal(); render();
+        toast('ใส่เกรดแล้ว ' + codes.length + ' วิชา' + (unknown.length ? ' · ' + unknown.join(', ') + ' ไม่อยู่ในหลักสูตร เลยใส่ไว้ในวิชาเลือกเสรี (3 หน่วยกิต)' : ''));
+      }
+    });
+  }
+  function openDegAdd(groupId) {
+    openModal('<div class="between"><h2 style="margin:0">เพิ่มวิชาเลือกเสรี</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+      '<div class="grid2"><label class="f">รหัสวิชา<input class="in" id="daCode" placeholder="เช่น HIS1001" style="text-transform:uppercase"></label><label class="f">หน่วยกิต<input class="in" id="daCr" type="number" min="0" max="12" value="3" inputmode="numeric"></label></div>' +
+      '<button class="btn big" data-act="da-save">เพิ่ม</button>', {
+      'da-save': function () {
+        var deg = degree(), code = D.norm($('#daCode').value);
+        if (!/^[A-Z]{2,4}\d{4}$/.test(code)) { toast('รหัสวิชาเช่น HIS1001'); return; }
+        if (D.findCourse(deg, code)) { toast(D.pretty(code) + ' มีอยู่แล้ว'); return; }
+        deg.extra.push({ code: code, cr: Math.max(0, +$('#daCr').value || 3), group: groupId });
+        save(); closeModal(); render();
+      }
+    });
+  }
+
   // ---------- หน้า: ตั้งค่า ----------
   function viewSettings() {
     var s = S.settings;
@@ -746,7 +857,7 @@
   // ---------- วาดหน้าจอ ----------
   function render() {
     var r = route();
-    var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, chapters: function () { return viewChapters(r.id); }, mistakes: viewMistakes, mock: viewMock, settings: viewSettings };
+    var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, chapters: function () { return viewChapters(r.id); }, mistakes: viewMistakes, mock: viewMock, degree: viewDegree, settings: viewSettings };
     var v = views[r.name] || viewToday;
     $('#app').innerHTML = v();
     nav(r.name);
@@ -769,6 +880,10 @@
       case 'hide-tip': S.ui.tipHidden = today(); save(); render(); break;
       case 'task': onTask(id); break;
       case 'own-open': openOwnRead(); break;
+      case 'deg-import': openDegImport(); break;
+      case 'deg-add': openDegAdd(id); break;
+      case 'deg-elec': ui.showElec = !ui.showElec; render(); break;
+      case 'deg-del': var dg = degree(); dg.extra = dg.extra.filter(function (x) { return x.code !== id; }); delete dg.grades[id]; save(); render(); break;
       case 'note-del': c = course(r.id); c.notes.splice(+id, 1); save(); render(); break;
       case 'ch-read': case 'ch-rev':
         c = course(r.id); var ci = +id - 1;
@@ -855,6 +970,17 @@
   }
   document.addEventListener('change', function (e) {
     if (e.target.id === 'ownCourse') { openOwnRead(e.target.value, ui.ownKind); return; }
+    if (e.target.classList.contains('gsel')) {
+      var dg1 = degree(), code1 = e.target.dataset.code;
+      if (e.target.value) { dg1.grades[code1] = e.target.value; delete dg1.expect[code1]; } else delete dg1.grades[code1];
+      save(); render(); return;
+    }
+    if (e.target.classList.contains('esel')) {
+      var dg2 = degree();
+      if (e.target.value) dg2.expect[e.target.dataset.code] = e.target.value; else delete dg2.expect[e.target.dataset.code];
+      save(); render(); return;
+    }
+    if (e.target.id === 'degTarget') { degree().target = +e.target.value; save(); render(); return; }
     if (['setWeekday', 'setWeekend', 'setTarget', 'setMorning', 'setEvening'].indexOf(e.target.id) >= 0) { saveSettings(); toast('บันทึกแล้ว'); }
     if (e.target.id === 'importFile' && e.target.files[0]) {
       var rd = new FileReader();

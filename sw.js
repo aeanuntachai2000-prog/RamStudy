@@ -1,6 +1,6 @@
 // RamStudy service worker: เก็บไฟล์ไว้ใช้ตอนออฟไลน์
-var CACHE = 'ramstudy-v7';
-var FILES = ['./', 'index.html', 'styles.css', 'logic.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+var CACHE = 'ramstudy-v8';
+var FILES = ['./', 'index.html', 'styles.css', 'logic.js', 'degree.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });
