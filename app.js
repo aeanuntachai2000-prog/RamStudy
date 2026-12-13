@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.7.1';
+  var VERSION = '1.8';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -155,7 +155,7 @@
       var dn = RS.diffDays(d, nx.examDate);
       var sc = RS.lastScore(nx);
       h += '<section class="hero" aria-label="สอบวิชาถัดไป"><div class="between"><span class="lt">สอบวิชาถัดไป</span>' + tipBtn('hero') + '</div>' +
-        '<div class="row" style="align-items:flex-end;gap:14px"><div class="big">' + (dn === 0 ? 'วันนี้' : 'D-' + dn) + '</div><div style="padding-bottom:4px"><div style="font-size:18px;font-weight:600">' + esc(nx.code) + '</div><div class="lt">' + RS.thDate(nx.examDate) + (nx.examTime ? ' · ' + esc(nx.examTime) + ' น.' : '') + '</div></div></div>' +
+        '<div class="row" style="align-items:flex-end;gap:14px"><div class="big">' + (dn === 0 ? 'วันนี้' : 'D-' + dn) + '</div><div style="padding-bottom:4px"><div style="font-size:16px;font-weight:600">' + esc(nx.code) + '</div><div class="lt">' + RS.thDate(nx.examDate) + (nx.examTime ? ' · ' + esc(nx.examTime) + ' น.' : '') + '</div></div></div>' +
         (sc == null ? '<div class="lt">ยังไม่มีคะแนนสอบจำลอง จะเริ่มในรอบ 3</div>' :
           '<div><div class="between lt" style="font-size:12px"><span>สอบจำลองล่าสุด ' + sc + '%</span><span>เป้า ' + target() + '%</span></div><div class="bar" style="margin-top:6px"><i style="width:' + Math.min(100, sc) + '%"></i><span class="mark" style="left:' + target() + '%"></span></div></div>') +
         '</section>' + tipBox('hero');
@@ -343,7 +343,7 @@
   function viewChapters(id) {
     var c = course(id);
     if (!c) return '<div class="card empty">ไม่พบวิชานี้</div>';
-    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><div class="grow"><h1 style="font-size:22px;margin:0">รายการบท ' + esc(c.code) + '</h1><div class="sub">อ่านแล้ว ' + count(c.read) + '/' + c.chapters + ' · ทวนแล้ว ' + count(c.reviewed) + '/' + c.chapters + '</div></div></div>' +
+    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><div class="grow"><h1 style="margin:0">รายการบท ' + esc(c.code) + '</h1><div class="sub">อ่านแล้ว ' + count(c.read) + '/' + c.chapters + ' · ทวนแล้ว ' + count(c.reviewed) + '/' + c.chapters + '</div></div></div>' +
       '<div class="note gray">ติ๊กบทที่อ่านไปแล้วเองได้ เช่น บทที่อ่านก่อนมีแอป แอปจะตัดบทนั้นออกจากแผนแล้วเกลี่ยงานที่เหลือใหม่ ถ้าอ่านวันนี้ ใช้ปุ่ม "อ่านเองวันนี้" ในหน้าวันนี้จะนับรวมในงานวันนี้ด้วย</div>' +
       '<div class="card" style="padding:4px 12px">';
     var order = RS.chapterOrder(c, S.mistakes);
@@ -402,8 +402,8 @@
         p === 3 ? 'ตอนนี้: สอบจำลอง ' + c.mocks.length + '/' + c.sets + ' ชุด' + (sc != null ? ' · ล่าสุด ' + sc + '%' : '') :
         p === 'eve' ? 'พรุ่งนี้สอบ — ทวนเบา ๆ' : p === 'exam' ? 'วันนี้สอบ สู้ ๆ' : p === 'done' ? 'สอบไปแล้ว' : 'ยังไม่ถึงวันเริ่มอ่าน (' + RS.thDate(c.start) + ')';
       var w = ph.days || [4, 2, 4];
-      h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="between" style="align-items:flex-start"><div><div style="font-size:15px;font-weight:700;color:var(--accent)">' + esc(c.code) + '</div><div class="sub" style="color:var(--ink2)">' + esc(c.name || '') + '</div></div>' +
-        '<div style="text-align:right"><div style="font-size:20px;font-weight:700;line-height:1.1">' + (dn > 0 ? 'D-' + dn : dn === 0 ? 'วันนี้' : 'จบแล้ว') + '</div><div class="sub" style="font-size:12px">' + RS.thDate(c.examDate) + '</div></div></div>' +
+      h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between" style="align-items:flex-start"><div><div style="font-size:14px;font-weight:700;color:var(--accent)">' + esc(c.code) + '</div><div class="sub" style="color:var(--ink2)">' + esc(c.name || '') + '</div></div>' +
+        '<div style="text-align:right"><div style="font-size:17px;font-weight:700;line-height:1.1">' + (dn > 0 ? 'D-' + dn : dn === 0 ? 'วันนี้' : 'จบแล้ว') + '</div><div class="sub" style="font-size:12px">' + RS.thDate(c.examDate) + '</div></div></div>' +
         '<div class="segs">' + seg(w[0] || 1, 'var(--accent)', readF) + seg(w[1] || 0.5, 'var(--amber)', revF) + seg(w[2] || 1, 'var(--green)', mockF) + '</div>' +
         '<div class="between sub" style="font-size:12px"><span>' + nowTxt + '</span><span>' + (c.map ? 'มีแผนที่ข้อสอบ' : 'ยังไม่มีแผนที่ข้อสอบ') + '</span></div>' +
         '<div class="row" style="flex-wrap:wrap"><a class="btn sm ghost" href="#chapters/' + c.id + '">รายการบท</a><a class="btn sm ghost" href="#map/' + c.id + '">แผนที่ข้อสอบ</a><a class="btn sm plain" href="#course/' + c.id + '">แก้ไขวิชา</a></div></div>';
@@ -428,7 +428,7 @@
     function f(label, name, val, type, extra) {
       return '<label class="f">' + label + '<input class="in" name="' + name + '" type="' + (type || 'text') + '" value="' + esc(val) + '" ' + (extra || '') + '></label>';
     }
-    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><h1 style="font-size:22px;margin:0">' + (isNew ? 'เพิ่มวิชาที่จะสอบ' : 'แก้ไข ' + esc(c.code)) + '</h1></div>' +
+    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><h1 style="margin:0">' + (isNew ? 'เพิ่มวิชาที่จะสอบ' : 'แก้ไข ' + esc(c.code)) + '</h1></div>' +
       '<form id="courseForm" style="display:flex;flex-direction:column;gap:12px" autocomplete="off">' +
       '<div class="grid2">' + f('รหัสวิชา', 'code', c.code, 'text', 'required placeholder="ACC1101" style="text-transform:uppercase"') + f('หน่วยกิต', 'credits', c.credits, 'number', 'min="0" max="12" inputmode="numeric"') + '</div>' +
       f('ชื่อวิชา', 'name', c.name, 'text', 'placeholder="ชื่อวิชา (ไม่ใส่ก็ได้)"') +
@@ -504,7 +504,7 @@
   function viewMap(id) {
     var c = course(id);
     if (!c) return '<div class="card empty">ไม่พบวิชานี้</div>';
-    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><div class="grow"><h1 style="font-size:22px;margin:0">แผนที่ข้อสอบ ' + esc(c.code) + '</h1><div class="sub">บทไหนออกเยอะ อ่านให้แม่นก่อน</div></div>' + tipBtn('map') + '</div>' + tipBox('map');
+    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><div class="grow"><h1 style="margin:0">แผนที่ข้อสอบ ' + esc(c.code) + '</h1><div class="sub">บทไหนออกเยอะ อ่านให้แม่นก่อน</div></div>' + tipBtn('map') + '</div>' + tipBox('map');
 
     if (!c.map) {
       h += '<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>เลือกวิธีทำแผนที่ข้อสอบ</b>' +
@@ -651,7 +651,7 @@
       }
       h += '<div class="between"><h2>ถัดไป ' + tipBtn('timer') + '</h2></div>' + tipBox('timer');
       if (tm) {
-        h += '<div class="card" style="display:flex;flex-direction:column;gap:10px;align-items:center"><div class="sub" style="text-align:center">' + esc(c.code) + ' · ' + esc(label) + '</div><div id="timer" style="font-size:48px;font-weight:700;font-variant-numeric:tabular-nums">--:--</div>' +
+        h += '<div class="card" style="display:flex;flex-direction:column;gap:10px;align-items:center"><div class="sub" style="text-align:center">' + esc(c.code) + ' · ' + esc(label) + '</div><div id="timer" style="font-size:40px;font-weight:700;font-variant-numeric:tabular-nums">--:--</div>' +
           (nq ? '<div id="pace" class="sub" data-q="' + nq + '"></div>' : '') +
           '<div class="row" style="width:100%"><button class="btn red grow" data-act="timer-stop">ส่งคำตอบ + กรอกคะแนน</button><button class="btn plain" data-act="timer-cancel">ยกเลิก</button></div></div>';
       } else {
@@ -722,7 +722,7 @@
   }
   function inPlanCodes() { return S.courses.map(function (c) { return D.norm(c.code); }); }
   function gradeSelect(code, val, cls) {
-    return '<select class="in gsel ' + (cls || '') + '" data-code="' + code + '" aria-label="เกรด ' + D.pretty(code) + '" style="width:96px;height:40px;flex-shrink:0">' +
+    return '<select class="in gsel ' + (cls || '') + '" data-code="' + code + '" aria-label="เกรด ' + D.pretty(code) + '" style="width:88px;height:36px;flex-shrink:0">' +
       '<option value="">—</option>' + D.GRADES.map(function (g) { return '<option' + (g === val ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select>';
   }
   function gradeWord(avg) {
@@ -750,14 +750,14 @@
       h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between"><b>เทอมนี้ (กำลังเรียน)</b><span class="sub" style="font-size:12px">ถ้าได้เกรดตามนี้</span></div>' +
         cur.map(function (code) {
           return '<div class="between" style="min-height:44px"><span><b>' + D.pretty(code) + '</b></span>' +
-            '<select class="in esel" data-code="' + code + '" aria-label="คาดว่าจะได้ ' + D.pretty(code) + '" style="width:96px;height:40px">' + '<option value="">คาดว่า…</option>' + ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'F'].map(function (g) { return '<option' + (deg.expect[code] === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></div>';
+            '<select class="in esel" data-code="' + code + '" aria-label="คาดว่าจะได้ ' + D.pretty(code) + '" style="width:88px;height:36px">' + '<option value="">คาดว่า…</option>' + ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'F'].map(function (g) { return '<option' + (deg.expect[code] === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></div>';
         }).join('') +
         '<div class="note ' + (proj != null && s.gpa != null && proj < s.gpa ? 'amber' : 'gray') + '" style="margin-top:2px">GPA หลังเทอมนี้ ≈ <b>' + (proj == null ? '—' : proj.toFixed(2)) + '</b>' + (s.gpa != null && proj != null ? ' (ตอนนี้ ' + s.gpa.toFixed(2) + ')' : '') + '</div></div>';
     }
 
     // เป้าหมาย GPA ตอนจบ
     var need = D.neededAvg(deg, +deg.target || 2.5);
-    h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between"><b>เป้า GPA ตอนจบ</b><select class="in" id="degTarget" style="width:96px;height:40px">' +
+    h += '<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between"><b>เป้า GPA ตอนจบ</b><select class="in" id="degTarget" style="width:88px;height:36px">' +
       [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5].map(function (v) { return '<option value="' + v + '"' + (+deg.target === v ? ' selected' : '') + '>' + v.toFixed(2) + '</option>'; }).join('') + '</select></div>' +
       (need == null ? '<div class="sub">ครบหลักสูตรแล้ว</div>' : '<div style="font-size:14px;line-height:1.6">อีก ' + s.remaining + ' หน่วยกิตที่เหลือ ต้องได้เกรดเฉลี่ย <b>' + Math.max(0, need).toFixed(2) + '</b><br><span class="sub">' + gradeWord(need) + '</span></div>') +
       '<div class="sub" style="font-size:11px">เกณฑ์ GPA ขั้นต่ำสำหรับการจบ ให้เช็กกับข้อบังคับของมหาวิทยาลัย</div></div>';
@@ -777,7 +777,7 @@
       rows.forEach(function (c) {
         var gr = deg.grades[c.code] || '';
         var st = gr ? (D.passed(gr) ? '' : '<span class="chip" style="background:var(--red-bg);color:var(--red-text)">ยังไม่ผ่าน</span>') : (inPlan.indexOf(c.code) >= 0 ? '<span class="chip" style="background:var(--accent-bg);color:var(--accent)">กำลังเรียน</span>' : '');
-        h += '<div class="between" style="min-height:48px;border-top:1px solid var(--line-soft);gap:8px"><div class="grow"><b style="font-size:15px">' + D.pretty(c.code) + '</b> <span class="sub" style="font-size:12px">' + c.cr + ' หน่วยกิต' + (c.note ? ' · ' + esc(c.note) : '') + '</span> ' + st + '</div>' +
+        h += '<div class="between" style="min-height:42px;border-top:1px solid var(--line-soft);gap:8px"><div class="grow"><b style="font-size:14px">' + D.pretty(c.code) + '</b> <span class="sub" style="font-size:12px">' + c.cr + ' หน่วยกิต' + (c.note ? ' · ' + esc(c.note) : '') + '</span> ' + st + '</div>' +
           (c.custom ? '<button class="iconbtn" style="width:36px;height:36px" data-act="deg-del" data-id="' + c.code + '" aria-label="ลบ ' + D.pretty(c.code) + '">' + icon('close', 14) + '</button>' : '') +
           gradeSelect(c.code, gr) + '</div>';
       });
