@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.4';
+  var VERSION = '1.5';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -123,7 +123,7 @@
   function nav(active) {
     var items = [['today', 'home', 'วันนี้'], ['plan', 'plan', 'แผน'], ['mistakes', 'mist', 'ข้อผิด'], ['mock', 'mock', 'สอบจำลอง'], ['settings', 'gear', 'ตั้งค่า']];
     $('#nav').innerHTML = items.map(function (it) {
-      var on = it[0] === active || (active === 'course' && it[0] === 'plan') || (active === 'map' && it[0] === 'plan');
+      var on = it[0] === active || (active === 'course' && it[0] === 'plan') || (active === 'map' && it[0] === 'plan') || (active === 'chapters' && it[0] === 'plan');
       return '<a href="#' + it[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + icon(it[1]) + it[2] + '</a>';
     }).join('');
   }
@@ -131,7 +131,14 @@
   // ---------- หน้า: วันนี้ ----------
   function viewToday() {
     var d = today();
-    var plan = RS.dayPlan(S, d); save();
+    var plan = RS.dayPlan(S, d);
+    // บทที่ติ๊กไว้จากที่อื่นแล้ว (รายการบท / อ่านเอง) ให้นับว่างานในแผนเสร็จด้วย
+    plan.tasks.forEach(function (t) {
+      var c0 = course(t.courseId);
+      if (!c0 || plan.done.indexOf(t.id) >= 0) return;
+      if ((t.kind === 'read' && c0.read[t.ch - 1]) || (t.kind === 'review' && c0.reviewed[t.ch - 1])) plan.done.push(t.id);
+    });
+    save();
     var streak = RS.streak(S, d);
     var h = '<div class="between"><div><div class="sub">' + RS.thDate(d, true) + '</div><h1>วันนี้อ่านอะไรดี</h1></div>' +
       (streak ? '<span class="pill" style="background:var(--amber-bg);color:var(--amber-text);font-weight:600;font-size:13px">' + icon('fire', 16) + 'อ่านติดกัน ' + streak + ' วัน</span>' : '') + '</div>';
@@ -168,13 +175,13 @@
     h += '<div class="bar" style="height:6px"><i style="width:' + (total ? Math.round(doneN / total * 100) : 0) + '%"></i></div>';
 
     if (!plan.tasks.length && !due.length) {
-      h += '<div class="card empty">วันนี้ไม่มีงานอ่าน พักได้เลย<br>หรือเปิดสมุดข้อผิดทวนเล่น ๆ ก็ได้</div>';
+      h += '<div class="card empty">วันนี้ไม่มีงานอ่าน พักได้เลย<br>หรืออยากอ่านต่อ กด "อ่านเองวันนี้" ด้านล่าง</div>';
     }
     h += '<div class="list">';
     plan.tasks.forEach(function (t) {
       var c = course(t.courseId) || { code: '?' };
       var on = plan.done.indexOf(t.id) >= 0;
-      var phase = { read: 'รอบ 1 อ่าน + โจทย์', review: 'รอบ 2 ทวน', mock: 'รอบ 3 สอบจำลอง', eve: 'วันก่อนสอบ', recap: 'รอบ 3 ทวน' }[t.kind];
+      var phase = t.own ? 'อ่านเอง' : { read: 'รอบ 1 อ่าน + โจทย์', review: 'รอบ 2 ทวน', mock: 'รอบ 3 สอบจำลอง', eve: 'วันก่อนสอบ', recap: 'รอบ 3 ทวน' }[t.kind];
       var lvl = t.ch ? RS.chapterLevel(c, t.ch) : '';
       h += '<div class="task' + (on ? ' done' : '') + '"><button class="check' + (on ? ' on' : '') + '" data-act="task" data-id="' + esc(t.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'ยกเลิกติ๊ก' : 'ทำเสร็จแล้ว') + ': ' + esc(t.title) + '">' + (on ? icon('check', 18, '#fff') : '') + '</button>' +
         '<div class="grow"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="code">' + esc(c.code) + '</span><span class="chip">' + phase + '</span>' + (lvl === 'key' ? '<span class="chip" style="background:var(--accent-bg);color:var(--accent)">บทออกบ่อย</span>' : '') + '</div><div class="t">' + esc(t.title) + '</div>' + (t.sub ? '<div class="sub" style="font-size:12px">' + esc(t.sub) + '</div>' : '') + '</div>' +
@@ -185,6 +192,7 @@
         '<div class="grow"><div class="row" style="gap:6px"><span class="code" style="color:var(--red)">ข้อผิด</span><span class="chip">ถึงรอบทวน</span></div><div class="t">ทวนข้อผิด ' + due.length + ' ข้อ</div></div><span class="sub" style="font-size:12px">เปิด ›</span></a>';
     }
     h += '</div>';
+    h += '<button class="btn ghost" data-act="own-open" style="align-self:stretch">' + icon('plus', 18) + 'อ่านเองวันนี้ (เลือกวิชา/บทเอง)</button>';
 
     var tipIdx = RS.diffDays('2026-01-01', d) % DAILY.length;
     if ((S.ui.tipHidden || '') !== d) {
@@ -202,6 +210,7 @@
     var i = plan.done.indexOf(t.id);
     if (done && i < 0) plan.done.push(t.id);
     if (!done && i >= 0) plan.done.splice(i, 1);
+    if (!done && t.own) plan.tasks = plan.tasks.filter(function (x) { return x.id !== t.id; });
     if (c) {
       if (t.kind === 'read') c.read[t.ch - 1] = done;
       if (t.kind === 'review') c.reviewed[t.ch - 1] = done;
@@ -218,20 +227,82 @@
       if (t.kind === 'mock') { toast('ลบคะแนนชุดนี้ได้ที่หน้าสอบจำลอง'); return; }
       setTaskDone(t, false); return;
     }
-    if (t.kind === 'read' || t.kind === 'review') {
-      var what = t.kind === 'read' ? 'บทที่ ' + t.ch + ' และทำโจทย์ท้ายบทแล้ว' : 'บทที่ ' + t.ch + ' โดยไม่เปิดหนังสือแล้ว';
-      openModal('<h2 style="margin:0">ก่อนนับว่าเสร็จ</h2><p style="margin:0;line-height:1.6">ปิดหนังสือแล้ว<b>เขียนสรุป' + esc(what) + '</b>ใช่ไหม? ส่วนที่เขียนไม่ออก คือส่วนที่ต้องกลับไปอ่านอีกรอบ</p>' +
-        (t.kind === 'read' ? '<p class="sub" style="margin:0">ทำโจทย์ท้ายบทผิดข้อไหน จดลงสมุดข้อผิดด้วย แอปจะเด้งกลับมาให้ทวน</p>' : '') +
-        '<button class="btn big" data-act="m-yes">เขียนแล้ว นับว่าเสร็จ</button>' +
-        (t.kind === 'read' ? '<button class="btn big ghost" data-act="m-yes-mist">เสร็จแล้ว และจะจดข้อผิด</button>' : '') +
-        '<button class="btn big plain" data-act="m-close">ยัง ไปเขียนก่อน</button>', {
-        'm-yes': function () { closeModal(); setTaskDone(t, true); toast('เก่งมาก ติ๊กให้แล้ว'); },
-        'm-yes-mist': function () { closeModal(); setTaskDone(t, true); openMistakeForm(t.courseId, t.ch); }
-      });
-      return;
-    }
+    if (t.kind === 'read' || t.kind === 'review') { confirmStudy(t, false); return; }
     if (t.kind === 'mock') { openScore(t.courseId, { set: t.set, part: t.part || 0 }, function () { setTaskDone(t, true); }); return; }
     setTaskDone(t, true);
+  }
+
+  // ---------- อ่านเองนอกแผน ----------
+  function openOwnRead(cid, kind) {
+    if (!S.courses.length) { toast('เพิ่มวิชาก่อน'); go('#course/new'); return; }
+    var c = course(cid) || course(ui.ownCourse) || (RS.nextExam(S, today()) || S.courses[0]);
+    ui.ownCourse = c.id;
+    kind = kind || ui.ownKind || 'read';
+    ui.ownKind = kind;
+    var html = '<div class="between"><h2 style="margin:0">อ่านเองวันนี้</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+      '<label class="f">วิชา<select class="in" id="ownCourse">' + S.courses.map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + '>' + esc(x.code) + (x.name ? ' ' + esc(x.name) : '') + '</option>'; }).join('') + '</select></label>' +
+      '<div class="seg" role="group" aria-label="ทำอะไร">' + [['read', 'อ่าน + ทำโจทย์'], ['review', 'ทวน']].map(function (x) {
+        return '<button type="button" data-act="own-kind" data-id="' + x[0] + '" class="' + (kind === x[0] ? 'on' : '') + '" aria-pressed="' + (kind === x[0]) + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="sub" style="font-size:12px">เลือกบท' + (kind === 'review' ? ' (ทวนได้เฉพาะบทที่อ่านแล้ว)' : '') + '</div>' +
+      '<div class="chgrid">' + c.read.map(function (r, i) {
+        var ch = i + 1, rv = c.reviewed[i], lvl = RS.chapterLevel(c, ch);
+        var dis = kind === 'review' && !r;
+        var st = rv ? 'ทวนแล้ว' : r ? 'อ่านแล้ว' : 'ยังไม่อ่าน';
+        return '<button type="button" class="chbtn' + (r ? ' read' : '') + (rv ? ' rev' : '') + (lvl === 'key' ? ' key' : '') + '" data-act="own-ch" data-id="' + ch + '"' + (dis ? ' disabled' : '') + ' aria-label="บทที่ ' + ch + ' ' + st + (lvl === 'key' ? ' บทออกบ่อย' : '') + '"><b>' + ch + '</b><span>' + (rv ? 'ทวนแล้ว' : r ? 'อ่านแล้ว' : lvl === 'key' ? 'ออกบ่อย' : '') + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="legend"><span><b style="background:var(--green-btn)"></b>อ่านแล้ว</span><span><b style="border:2px solid var(--accent);background:transparent"></b>บทออกบ่อย</span></div>';
+    openModal(html, {
+      'own-kind': function (el) { ui.ownKind = el.dataset.id; openOwnRead(ui.ownCourse, ui.ownKind); },
+      'own-ch': function (el) {
+        var ch = +el.dataset.id;
+        var t = kind === 'read' ?
+          { id: c.id + ':read:' + ch, courseId: c.id, kind: 'read', ch: ch, title: 'อ่านบทที่ ' + ch + ' + ทำโจทย์ท้ายบท', mins: 45, own: true } :
+          { id: c.id + ':review:' + ch, courseId: c.id, kind: 'review', ch: ch, title: 'ทวนบทที่ ' + ch, mins: 20, own: true };
+        if (kind === 'read' && c.read[ch - 1]) t.title = 'อ่านบทที่ ' + ch + ' อีกรอบ';
+        confirmStudy(t, true);
+      }
+    });
+  }
+  // ถามเรื่องเขียนสรุปจากความจำก่อนนับว่าเสร็จ (ใช้ทั้งงานในแผนและงานที่อ่านเอง)
+  function confirmStudy(t, isOwn) {
+    var what = t.kind === 'read' ? 'บทที่ ' + t.ch + ' และทำโจทย์ท้ายบทแล้ว' : 'บทที่ ' + t.ch + ' โดยไม่เปิดหนังสือแล้ว';
+    function finish(thenMist) {
+      closeModal();
+      if (isOwn) {
+        var plan = RS.dayPlan(S, today());
+        if (!plan.tasks.some(function (x) { return x.id === t.id; })) plan.tasks.push(t);
+      }
+      setTaskDone(t, true);
+      if (thenMist) openMistakeForm(t.courseId, t.ch); else toast(isOwn ? 'บันทึกแล้ว แอปจะเกลี่ยแผนวันหลังให้เอง' : 'เก่งมาก ติ๊กให้แล้ว');
+    }
+    openModal('<h2 style="margin:0">ก่อนนับว่าเสร็จ</h2><p style="margin:0;line-height:1.6">ปิดหนังสือแล้ว<b>เขียนสรุป' + esc(what) + '</b>ใช่ไหม? ส่วนที่เขียนไม่ออก คือส่วนที่ต้องกลับไปอ่านอีกรอบ</p>' +
+      (t.kind === 'read' ? '<p class="sub" style="margin:0">ทำโจทย์ท้ายบทผิดข้อไหน จดลงสมุดข้อผิดด้วย แอปจะเด้งกลับมาให้ทวน</p>' : '') +
+      '<button class="btn big" data-act="m-yes">เขียนแล้ว นับว่าเสร็จ</button>' +
+      (t.kind === 'read' ? '<button class="btn big ghost" data-act="m-yes-mist">เสร็จแล้ว และจะจดข้อผิด</button>' : '') +
+      '<button class="btn big plain" data-act="m-close">ยัง ไปเขียนก่อน</button>', {
+      'm-yes': function () { finish(false); },
+      'm-yes-mist': function () { finish(true); }
+    });
+  }
+
+  // ---------- หน้า: รายการบท ----------
+  function viewChapters(id) {
+    var c = course(id);
+    if (!c) return '<div class="card empty">ไม่พบวิชานี้</div>';
+    var h = '<div class="row"><a class="iconbtn" href="#plan" aria-label="ย้อนกลับ" style="margin-left:-12px">' + icon('back') + '</a><div class="grow"><h1 style="font-size:22px;margin:0">รายการบท ' + esc(c.code) + '</h1><div class="sub">อ่านแล้ว ' + count(c.read) + '/' + c.chapters + ' · ทวนแล้ว ' + count(c.reviewed) + '/' + c.chapters + '</div></div></div>' +
+      '<div class="note gray">ติ๊กบทที่อ่านไปแล้วเองได้ เช่น บทที่อ่านก่อนมีแอป แอปจะตัดบทนั้นออกจากแผนแล้วเกลี่ยงานที่เหลือใหม่ ถ้าอ่านวันนี้ ใช้ปุ่ม "อ่านเองวันนี้" ในหน้าวันนี้จะนับรวมในงานวันนี้ด้วย</div>' +
+      '<div class="card" style="padding:4px 12px">';
+    var order = RS.chapterOrder(c, S.mistakes);
+    for (var i = 0; i < c.chapters; i++) {
+      var ch = i + 1, lvl = RS.chapterLevel(c, ch), r = !!c.read[i], rv = !!c.reviewed[i];
+      h += '<div class="between" style="min-height:56px;border-bottom:1px solid var(--line-soft);gap:8px"><div class="grow"><b>บทที่ ' + ch + '</b> ' +
+        (lvl === 'key' ? '<span class="chip" style="background:var(--accent-bg);color:var(--accent)">ออกบ่อย</span>' : lvl === 'low' ? '<span class="chip">ออกน้อย</span>' : '') +
+        '<div class="sub" style="font-size:11px">ลำดับในแผน: ' + (order.indexOf(ch) + 1) + '</div></div>' +
+        '<button class="btn sm ' + (r ? 'green' : 'plain') + '" data-act="ch-read" data-id="' + ch + '" aria-pressed="' + r + '">' + (r ? icon('check', 14, '#fff') + 'อ่านแล้ว' : 'อ่านแล้ว?') + '</button>' +
+        '<button class="btn sm ' + (rv ? 'green' : 'plain') + '" data-act="ch-rev" data-id="' + ch + '" aria-pressed="' + rv + '"' + (r ? '' : ' disabled style="opacity:.4"') + '>' + (rv ? icon('check', 14, '#fff') + 'ทวนแล้ว' : 'ทวนแล้ว?') + '</button></div>';
+    }
+    return h + '</div>';
   }
 
   // ---------- หน้า: แผน ----------
@@ -275,7 +346,7 @@
         '<div style="text-align:right"><div style="font-size:20px;font-weight:700;line-height:1.1">' + (dn > 0 ? 'D-' + dn : dn === 0 ? 'วันนี้' : 'จบแล้ว') + '</div><div class="sub" style="font-size:12px">' + RS.thDate(c.examDate) + '</div></div></div>' +
         '<div class="segs">' + seg(w[0] || 1, 'var(--accent)', readF) + seg(w[1] || 0.5, 'var(--amber)', revF) + seg(w[2] || 1, 'var(--green)', mockF) + '</div>' +
         '<div class="between sub" style="font-size:12px"><span>' + nowTxt + '</span><span>' + (c.map ? 'มีแผนที่ข้อสอบ' : 'ยังไม่มีแผนที่ข้อสอบ') + '</span></div>' +
-        '<div class="row"><a class="btn sm ghost" href="#map/' + c.id + '">แผนที่ข้อสอบ</a><a class="btn sm plain" href="#course/' + c.id + '">แก้ไขวิชา</a></div></div>';
+        '<div class="row" style="flex-wrap:wrap"><a class="btn sm ghost" href="#chapters/' + c.id + '">รายการบท</a><a class="btn sm ghost" href="#map/' + c.id + '">แผนที่ข้อสอบ</a><a class="btn sm plain" href="#course/' + c.id + '">แก้ไขวิชา</a></div></div>';
     });
     h += '<div class="legend"><span><b style="background:var(--accent)"></b>อ่าน + โจทย์ท้ายบท</span><span><b style="background:var(--amber)"></b>ทวน</span><span><b style="background:var(--green)"></b>สอบจำลอง</span></div>';
     return h;
@@ -616,7 +687,7 @@
   // ---------- วาดหน้าจอ ----------
   function render() {
     var r = route();
-    var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, mistakes: viewMistakes, mock: viewMock, settings: viewSettings };
+    var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, chapters: function () { return viewChapters(r.id); }, mistakes: viewMistakes, mock: viewMock, settings: viewSettings };
     var v = views[r.name] || viewToday;
     $('#app').innerHTML = v();
     nav(r.name);
@@ -638,6 +709,12 @@
       case 'tip': ui.tips[id] = !ui.tips[id]; render(); break;
       case 'hide-tip': S.ui.tipHidden = today(); save(); render(); break;
       case 'task': onTask(id); break;
+      case 'own-open': openOwnRead(); break;
+      case 'ch-read': case 'ch-rev':
+        c = course(r.id); var ci = +id - 1;
+        if (act === 'ch-read') { c.read[ci] = !c.read[ci]; if (!c.read[ci]) c.reviewed[ci] = false; }
+        else if (c.read[ci]) c.reviewed[ci] = !c.reviewed[ci];
+        save(); render(); break;
       case 'fmt': ui.fmt = id; document.querySelectorAll('.seg [data-act="fmt"]').forEach(function (b) { var on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); updatePreview(); break;
       case 'diff': ui.diff = id; document.querySelectorAll('.seg [data-act="diff"]').forEach(function (b) { var on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); updatePreview(); break;
       case 'course-del':
@@ -717,6 +794,7 @@
     save();
   }
   document.addEventListener('change', function (e) {
+    if (e.target.id === 'ownCourse') { openOwnRead(e.target.value, ui.ownKind); return; }
     if (['setWeekday', 'setWeekend', 'setTarget', 'setMorning', 'setEvening'].indexOf(e.target.id) >= 0) { saveSettings(); toast('บันทึกแล้ว'); }
     if (e.target.id === 'importFile' && e.target.files[0]) {
       var rd = new FileReader();

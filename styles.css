@@ -130,3 +130,11 @@ nav.bottom a.on { color: var(--accent); font-weight: 600; }
 }
 input.in[type=number] { -moz-appearance: textfield; }
 input.in[type=number]::-webkit-inner-spin-button, input.in[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.chgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.chbtn { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 4px 2px; }
+.chbtn b { font-size: 16px; }
+.chbtn span { font-size: 10px; color: var(--muted); min-height: 12px; }
+.chbtn.key { border: 2px solid var(--accent); }
+.chbtn.read { background: var(--green-bg); }
+.chbtn.read span { color: var(--green-text); }
+.chbtn:disabled { opacity: .35; cursor: default; }
