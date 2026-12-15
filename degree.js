@@ -98,5 +98,84 @@
     return out;
   }
 
-  root.RSDeg = { TEMPLATES: TEMPLATES, GRADES: GRADES, POINTS: POINTS, passed: passed, norm: norm, pretty: pretty, groups: groups, summary: summary, projected: projected, neededAvg: neededAvg, findCourse: findCourse, parseGrades: parseGrades, template: template };
+  // ---------- แผนรายเทอม ----------
+  var SEM_NAME = { '1': 'ภาค 1', '2': 'ภาค 2', 'S': 'ฤดูร้อน' };
+  var TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function termKey(t) { return t.year * 10 + ({ '1': 1, '2': 2, 'S': 3 })[t.sem]; }
+  function termId(year, sem) { return year + '-' + sem; }
+  function termCap(t) { return t.sem === 'S' ? 3 : 7; }
+  function termLabel(t) { return SEM_NAME[t.sem] + '/' + t.year; }
+  function nextTerm(year, sem) { return sem === '1' ? [year, '2'] : sem === '2' ? [year, 'S'] : [year + 1, '1']; }
+  // รอบสอบ: ภาค 1 สอบ ต.ค. ซ่อม ม.ค. · ภาค 2 สอบ มี.ค. ซ่อม ส.ค. · ฤดูร้อน สอบ พ.ค. ซ่อม ส.ค. (รอบเดียวกับซ่อมภาค 2)
+  function rounds(t) {
+    var ce = t.year - 543;
+    if (t.sem === '1') return { main: { y: ce, m: 10 }, repair: { y: ce + 1, m: 1 } };
+    if (t.sem === '2') return { main: { y: ce + 1, m: 3 }, repair: { y: ce + 1, m: 8 } };
+    return { main: { y: ce + 1, m: 5 }, repair: { y: ce + 1, m: 8 } };
+  }
+  function monthLabel(r) { return TH_M[r.m - 1] + ' ' + (r.y + 543); }
+  function roundKey(r) { return r.y * 100 + r.m; }
+
+  // แผนแนะนำ (ร่างแบบกลาง): รอบปกติ = วิชายาก, รอบซ่อม = วิชาที่มั่นใจ
+  var SUGGEST = {
+    'acc-fin-2564': [
+      ['2569', '2', [['FIN3205', 'main'], ['FIN2202', 'main'], ['ACC2201', 'main'], ['ACC3211', 'main']]],
+      ['2569', 'S', [['LAW2116', 'main'], ['#free', 'main'], ['ENG1001', 'repair']]],
+      ['2570', '1', [['ACC3220', 'main'], ['FIN3211', 'main'], ['ACC4246', 'main'], ['#elective', 'main'], ['ENG2001', 'repair'], ['MGT3101', 'repair'], ['#free', 'repair']]],
+      ['2570', '2', [['ACC4200', 'main'], ['ACC4203', 'main'], ['ACC4209', 'main'], ['#elective', 'main'], ['ENG2002', 'repair'], ['ENS3202', 'repair'], ['MGT3102', 'repair']]],
+      ['2570', 'S', [['ACC4252', 'main'], ['STA2016', 'main']]]
+    ]
+  };
+  function suggestTerms(deg) {
+    var plan = SUGGEST[deg.template || 'acc-fin-2564'] || [];
+    var grades = deg.grades || {};
+    return plan.map(function (p) {
+      return {
+        id: termId(+p[0], p[1]), year: +p[0], sem: p[1],
+        courses: p[2].filter(function (c) { return c[0].charAt(0) === '#' || !passed(grades[c[0]]); })
+          .map(function (c) { return c[0].charAt(0) === '#' ? { slot: c[0].slice(1), code: null, round: c[1] } : { code: c[0], round: c[1] }; })
+      };
+    });
+  }
+  function sortTerms(terms) { return terms.slice().sort(function (a, b) { return termKey(a) - termKey(b); }); }
+
+  // วิชาที่ยังต้องเรียนแต่ยังไม่ได้อยู่ในแผน
+  function unscheduled(deg) {
+    var grades = deg.grades || {}, terms = deg.terms || [];
+    var inPlan = {}, slotCount = { elective: 0, free: 0 };
+    terms.forEach(function (t) { t.courses.forEach(function (c) { if (c.code) inPlan[c.code] = 1; if (c.slot && !c.code) slotCount[c.slot]++; }); });
+    var out = [];
+    groups(deg).forEach(function (g) {
+      if (g.pick || g.custom) {
+        var need = g.pick || Math.ceil(g.required / 3);
+        var have = g.courses.filter(function (c) { return passed(grades[c.code]) || inPlan[c.code]; }).length;
+        var slots = slotCount[g.pick ? 'elective' : 'free'];
+        for (var i = 0; i < need - have - slots; i++) out.push({ slot: g.pick ? 'elective' : 'free', group: g.name });
+        return;
+      }
+      g.courses.forEach(function (c) { if (c.cr > 0 && !passed(grades[c.code]) && !inPlan[c.code]) out.push({ code: c.code, group: g.name }); });
+    });
+    return out;
+  }
+  // ภาระแต่ละรอบสอบ (นับเฉพาะวิชาที่ยังไม่ผ่าน)
+  function examLoad(deg) {
+    var grades = deg.grades || {}, map = {};
+    (deg.terms || []).forEach(function (t) {
+      var r = rounds(t);
+      t.courses.forEach(function (c) {
+        if (c.code && passed(grades[c.code])) return;
+        if (c.retake) return;
+        var rr = c.round === 'repair' ? r.repair : r.main;
+        var k = roundKey(rr);
+        map[k] = map[k] || { r: rr, n: 0 };
+        map[k].n++;
+      });
+    });
+    return Object.keys(map).sort().map(function (k) { return map[k]; });
+  }
+  function slotLabel(slot) { return slot === 'elective' ? 'วิชาเอกเลือก (FIN)' : 'วิชาเลือกเสรี'; }
+
+  root.RSDeg = { TEMPLATES: TEMPLATES, GRADES: GRADES, POINTS: POINTS, passed: passed, norm: norm, pretty: pretty, groups: groups, summary: summary, projected: projected, neededAvg: neededAvg, findCourse: findCourse, parseGrades: parseGrades, template: template,
+    termKey: termKey, termId: termId, termCap: termCap, termLabel: termLabel, nextTerm: nextTerm, rounds: rounds, monthLabel: monthLabel, roundKey: roundKey,
+    suggestTerms: suggestTerms, sortTerms: sortTerms, unscheduled: unscheduled, examLoad: examLoad, slotLabel: slotLabel };
 })(typeof window !== 'undefined' ? window : globalThis);

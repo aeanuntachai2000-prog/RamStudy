@@ -4,7 +4,7 @@
   var RS = window.RS;
   var KEY = 'ramstudy.v1';
   var TARGET_DEFAULT = 75;
-  var VERSION = '1.9';
+  var VERSION = '2.0';
 
   // ---------- ที่เก็บข้อมูล ----------
   var memoryOnly = false;
@@ -128,7 +128,7 @@
       ['today', 'home', 'วันนี้', ['today']],
       ['plan', 'plan', 'แผน', ['plan', 'course', 'map', 'chapters']],
       [prac, 'mist', 'ฝึก', ['mistakes', 'mock'], due],
-      ['degree', 'cap', 'หลักสูตร', ['degree']],
+      ['degree', 'cap', 'หลักสูตร', ['degree', 'terms']],
       ['settings', 'gear', 'ตั้งค่า', ['settings']]
     ];
     $('#nav').innerHTML = items.map(function (it) {
@@ -750,7 +750,7 @@
   function viewDegree() {
     var deg = degree(), t = D.template(deg), s = D.summary(deg);
     var inPlan = inPlanCodes();
-    var h = '<div class="between"><div><div class="sub">' + esc(t.name) + '</div><h1>หลักสูตร</h1></div><button class="btn ghost sm" data-act="deg-import">วางรายการเกรด</button></div>';
+    var h = degreeTabs('degree') + '<div class="between"><div><div class="sub">' + esc(t.name) + '</div><h1>หลักสูตร</h1></div><button class="btn ghost sm" data-act="deg-import">วางรายการเกรด</button></div>';
     h += '<section class="hero" aria-label="เกรดเฉลี่ยสะสม"><div class="lt">เกรดเฉลี่ยสะสม (GPA)</div>' +
       '<div class="row" style="align-items:flex-end;gap:14px"><div class="big">' + (s.gpa == null ? '—' : s.gpa.toFixed(2)) + '</div><div style="padding-bottom:4px"><div style="font-size:16px;font-weight:600">ผ่าน ' + s.earned + '/' + s.total + ' หน่วยกิต</div><div class="lt">เหลือ ' + s.remaining + ' หน่วยกิต · คิดเกรดจาก ' + s.gpaCr + ' หน่วยกิต</div></div></div>' +
       '<div class="bar"><i style="width:' + Math.round(s.earned / s.total * 100) + '%"></i></div></section>';
@@ -838,6 +838,102 @@
     });
   }
 
+  // ---------- หน้า: แผนรายเทอม ----------
+  function degreeTabs(active) {
+    return '<div class="seg" role="tablist" aria-label="หลักสูตร" style="margin-bottom:2px">' +
+      '<a role="tab" href="#degree" class="segl' + (active === 'degree' ? ' on' : '') + '" aria-selected="' + (active === 'degree') + '">รายวิชา / GPA</a>' +
+      '<a role="tab" href="#terms" class="segl' + (active === 'terms' ? ' on' : '') + '" aria-selected="' + (active === 'terms') + '">แผนรายเทอม</a></div>';
+  }
+  function terms() {
+    var deg = degree();
+    if (!deg.terms) { deg.terms = D.suggestTerms(deg); save(); }
+    return deg.terms;
+  }
+  function findTerm(id) { return terms().filter(function (t) { return t.id === id; })[0]; }
+  function courseName(c) { return c.code ? D.pretty(c.code) : D.slotLabel(c.slot); }
+  function viewTerms() {
+    var deg = degree(), ts = D.sortTerms(terms()), grades = deg.grades;
+    var load = D.examLoad(deg), un = D.unscheduled(deg);
+    var last = load.length ? load[load.length - 1] : null;
+    var h = degreeTabs('terms');
+    h += '<section class="hero"><div class="lt">ถ้าเป็นไปตามแผน</div><div style="font-size:20px;font-weight:700">' + (last ? 'สอบวิชาสุดท้าย ' + D.monthLabel(last.r) : 'ยังไม่มีวิชาในแผน') + '</div>' +
+      '<div class="lt">' + (un.length ? '<b style="color:var(--gold)">ยังไม่ได้วางแผนอีก ' + un.length + ' วิชา</b> · ' : 'วางครบทุกวิชาแล้ว · ') + 'ภาคปกติลงได้ 7 วิชา ฤดูร้อน 3 วิชา</div></section>';
+    // ภาระแต่ละรอบสอบ
+    h += '<div class="card"><div class="between" style="margin-bottom:6px"><b style="font-size:13px">จำนวนวิชาที่ต้องสอบแต่ละรอบ</b><span class="sub" style="font-size:11px">เกิน 5 วิชาจะเป็นสีแดง</span></div><div class="row" style="flex-wrap:wrap;gap:6px">' +
+      load.map(function (x) { return '<span class="chip" style="font-size:11px;padding:3px 8px;' + (x.n > 5 ? 'background:var(--red-bg);color:var(--red-text)' : x.n >= 5 ? 'background:var(--amber-bg);color:var(--amber-text)' : '') + '">' + D.monthLabel(x.r) + ' · <b>' + x.n + '</b></span>'; }).join('') + '</div></div>';
+    if (un.length) {
+      h += '<div class="note amber">ยังไม่ได้ใส่ในแผน: ' + un.map(function (u) { return u.code ? D.pretty(u.code) : D.slotLabel(u.slot); }).join(', ') + ' · กด "+ เพิ่มวิชา" ในภาคที่ต้องการ</div>';
+    }
+    ts.forEach(function (t) {
+      var r = D.rounds(t), cap = D.termCap(t), n = t.courses.length;
+      h += '<div class="card" style="display:flex;flex-direction:column;gap:6px"><div class="between"><b style="font-size:15px">' + D.termLabel(t) + '</b><span class="sub" style="font-size:12px;' + (n > cap ? 'color:var(--red)' : '') + '">ลงทะเบียน ' + n + '/' + cap + ' วิชา</span></div>';
+      if (n > cap) h += '<div class="note red">เกินเพดาน ' + cap + ' วิชา ย้ายบางวิชาไปภาคอื่น</div>';
+      ['main', 'repair'].forEach(function (rd) {
+        var rr = r[rd];
+        var list = t.courses.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return x.c.round === rd; });
+        var pending = list.filter(function (x) { return x.c.code && !D.passed(grades[x.c.code]) && !x.c.retake; });
+        h += '<div class="between" style="margin-top:4px"><span style="font-size:12px;font-weight:600;color:var(--accent)">' + (rd === 'main' ? 'รอบปกติ' : 'รอบซ่อม') + ' · สอบ ' + D.monthLabel(rr) + (rd === 'repair' && t.sem !== '1' ? ' <span class="sub" style="font-size:10px">(ซ่อมภาค 2 + ฤดูร้อน)</span>' : '') + '</span>' +
+          (pending.length ? '<button class="btn sm ghost" style="height:30px" data-act="term-toplan" data-id="' + t.id + '|' + rd + '">เข้าแผนอ่าน</button>' : '') + '</div>';
+        if (!list.length) h += '<div class="sub" style="font-size:12px">— ไม่มีวิชา —</div>';
+        list.forEach(function (x) { h += termRow(t, x.c, x.i); });
+      });
+      h += '<div class="row" style="flex-wrap:wrap"><button class="btn sm plain" data-act="term-add" data-id="' + t.id + '">' + icon('plus', 14) + 'เพิ่มวิชา</button>' +
+        (n === 0 ? '<button class="btn sm plain" data-act="term-delsem" data-id="' + t.id + '" style="color:var(--red)">ลบภาคนี้</button>' : '') + '</div></div>';
+    });
+    h += '<div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="term-addsem">' + icon('plus', 16) + 'เพิ่มภาคถัดไป</button><button class="btn plain" data-act="term-reset">ใช้แผนแนะนำใหม่</button></div>' +
+      '<div class="note gray">วิธีใช้: กดชื่อรอบที่ป้าย <b>ปกติ/ซ่อม</b> เพื่อสลับว่าจะสอบรอบไหน · ผลสอบเลือก <b>ไม่ผ่าน</b> ถ้าเป็นรอบปกติ แอปย้ายไปรอบซ่อมให้ ถ้าซ่อมไม่ผ่าน จะขึ้นปุ่มย้ายไปลงใหม่ภาคถัดไป · ปุ่ม <b>เข้าแผนอ่าน</b> เพิ่มวิชาของรอบนั้นเข้าแผนอ่านรายวัน (วันสอบตั้งเป็นวันที่ 15 ของเดือนไว้ก่อน แก้ได้)</div>';
+    return h;
+  }
+  function termRow(t, c, i) {
+    var deg = degree(), gr = c.code ? deg.grades[c.code] : '';
+    var ref = t.id + '|' + i;
+    var name;
+    if (c.code) name = '<b style="font-size:14px">' + D.pretty(c.code) + '</b>';
+    else if (c.slot === 'elective') {
+      var used = {}; terms().forEach(function (tt) { tt.courses.forEach(function (cc) { if (cc.code) used[cc.code] = 1; }); });
+      var opts = D.groups(deg).filter(function (g) { return g.pick; })[0].courses.filter(function (cc) { return !used[cc.code] && !D.passed(deg.grades[cc.code]); });
+      name = '<select class="in slotsel" data-ref="' + ref + '" style="height:34px;width:150px" aria-label="เลือกวิชาเอกเลือก"><option value="">วิชาเอกเลือก…</option>' + opts.map(function (cc) { return '<option value="' + cc.code + '">' + D.pretty(cc.code) + '</option>'; }).join('') + '</select>';
+    } else name = '<button class="btn sm plain" data-act="term-freecode" data-id="' + ref + '">วิชาเลือกเสรี: ใส่รหัส</button>';
+    var status = '';
+    if (c.retake) status = '<div class="sub" style="font-size:11px;color:var(--red)">ซ่อมไม่ผ่าน ต้องลงใหม่ <button class="btn sm red" style="height:26px;padding:0 8px;font-size:11px" data-act="term-retake" data-id="' + ref + '">ย้ายไปภาคถัดไป</button></div>';
+    else if (c.failedMain) status = '<div class="sub" style="font-size:11px;color:var(--amber-text)">รอบปกติไม่ผ่าน → สอบซ่อม</div>';
+    var inStudy = c.code && S.courses.some(function (x) { return D.norm(x.code) === c.code; });
+    return '<div class="between" style="min-height:42px;border-top:1px solid var(--line-soft);gap:6px;padding-top:4px"><div class="grow">' + name +
+      (inStudy ? ' <span class="chip" style="background:var(--accent-bg);color:var(--accent)">อยู่ในแผนอ่าน</span>' : '') + status + '</div>' +
+      '<button class="btn sm plain" style="height:32px;padding:0 8px;min-width:48px" data-act="term-round" data-id="' + ref + '" aria-label="สลับรอบสอบ">' + (c.round === 'main' ? 'ปกติ' : 'ซ่อม') + '</button>' +
+      (c.code ? '<select class="in rsel" data-ref="' + ref + '" style="width:84px;height:34px" aria-label="ผลสอบ ' + courseName(c) + '"><option value="">ผล…</option>' + ['A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'S'].map(function (g) { return '<option' + (gr === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '<option value="X">ไม่ผ่าน</option></select>' : '') +
+      '<button class="iconbtn" style="width:32px;height:32px" data-act="term-move" data-id="' + ref + '" aria-label="ย้ายไปภาคอื่น">↪</button>' +
+      '<button class="iconbtn" style="width:32px;height:32px" data-act="term-del" data-id="' + ref + '" aria-label="เอาออกจากแผน">' + icon('close', 14) + '</button></div>';
+  }
+  function refOf(ref) { var p = ref.split('|'); var t = findTerm(p[0]); return { t: t, i: +p[1], c: t && t.courses[+p[1]] }; }
+  function ensureTerm(year, sem) {
+    var id = D.termId(year, sem), t = findTerm(id);
+    if (!t) { t = { id: id, year: year, sem: sem, courses: [] }; terms().push(t); }
+    return t;
+  }
+  function placeNext(fromTerm, c) {
+    var y = fromTerm.year, s = fromTerm.sem;
+    for (var k = 0; k < 9; k++) {
+      var n = D.nextTerm(y, s); y = n[0]; s = n[1];
+      var t = ensureTerm(y, s);
+      if (t.courses.length < D.termCap(t)) { t.courses.push(c); return t; }
+    }
+    return null;
+  }
+  function addTermCoursesToStudy(t, rd) {
+    var deg = degree(), r = D.rounds(t)[rd], n = 0;
+    var exam = r.y + '-' + ('0' + r.m).slice(-2) + '-15';
+    var start = RS.addDays(exam, -91); if (start < today()) start = today();
+    t.courses.forEach(function (c) {
+      if (c.round !== rd || !c.code || c.retake || D.passed(deg.grades[c.code])) return;
+      if (S.courses.some(function (x) { return D.norm(x.code) === c.code; })) return;
+      var co = { id: uid(), code: c.code, name: '', credits: 3, examDate: exam, examTime: '09:00', chapters: 10, pages: 250, sets: 5, difficulty: 'mid', start: start, examMinutes: 150, format: 'mcq', mcqQ: 80, essayQ: 5, fullScore: 100, map: null, read: [], reviewed: [], mocks: [] };
+      resize(co); S.courses.push(co); n++;
+    });
+    save();
+    return n;
+  }
+
   // ---------- หน้า: ตั้งค่า ----------
   function viewSettings() {
     var s = S.settings;
@@ -872,7 +968,7 @@
   // ---------- วาดหน้าจอ ----------
   function render() {
     var r = route();
-    var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, chapters: function () { return viewChapters(r.id); }, mistakes: viewMistakes, mock: viewMock, degree: viewDegree, settings: viewSettings };
+    var views = { today: viewToday, plan: viewPlan, course: function () { return viewCourse(r.id || 'new'); }, map: function () { return viewMap(r.id); }, chapters: function () { return viewChapters(r.id); }, mistakes: viewMistakes, mock: viewMock, degree: viewDegree, terms: viewTerms, settings: viewSettings };
     var v = views[r.name] || viewToday;
     $('#app').innerHTML = v();
     if (r.name === 'mistakes' || r.name === 'mock') ui.practiceTab = r.name;
@@ -897,6 +993,62 @@
       case 'task': onTask(id); break;
       case 'own-open': openOwnRead(); break;
       case 'deg-import': openDegImport(); break;
+      case 'term-round': var q1 = refOf(id); q1.c.round = q1.c.round === 'main' ? 'repair' : 'main'; save(); render(); break;
+      case 'term-del': var q2 = refOf(id); q2.t.courses.splice(q2.i, 1); save(); render(); break;
+      case 'term-delsem': degree().terms = terms().filter(function (x) { return x.id !== id; }); save(); render(); break;
+      case 'term-addsem':
+        var ls = D.sortTerms(terms()); var lt = ls[ls.length - 1]; var nx = lt ? D.nextTerm(lt.year, lt.sem) : [2570, '1'];
+        ensureTerm(nx[0], nx[1]); save(); render(); break;
+      case 'term-reset':
+        openModal('<h2 style="margin:0">ใช้แผนแนะนำใหม่?</h2><p style="margin:0">แผนรายเทอมที่จัดไว้จะถูกแทนด้วยแผนแนะนำ (เกรดไม่หาย)</p><button class="btn big" data-act="m-reset-terms">ใช้แผนแนะนำ</button><button class="btn big plain" data-act="m-close">ยกเลิก</button>', {
+          'm-reset-terms': function () { var dg = degree(); dg.terms = D.suggestTerms(dg); save(); closeModal(); render(); }
+        });
+        break;
+      case 'term-retake':
+        var q3 = refOf(id); var cc = q3.c; q3.t.courses.splice(q3.i, 1);
+        var nt = placeNext(q3.t, { code: cc.code, slot: cc.slot, round: 'main' });
+        save(); render(); toast(nt ? 'ย้าย ' + courseName(cc) + ' ไป ' + D.termLabel(nt) + ' แล้ว' : 'ไม่มีภาคที่ว่าง'); break;
+      case 'term-move':
+        var q4 = refOf(id);
+        var ts4 = D.sortTerms(terms());
+        openModal('<div class="between"><h2 style="margin:0">ย้าย ' + esc(courseName(q4.c)) + ' ไปภาค</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+          ts4.filter(function (x) { return x.id !== q4.t.id; }).map(function (x) { var full = x.courses.length >= D.termCap(x); return '<button class="btn big ' + (full ? 'plain' : 'ghost') + '" data-act="m-move" data-id="' + x.id + '"' + (full ? ' disabled style="opacity:.5"' : '') + '>' + D.termLabel(x) + ' · ' + x.courses.length + '/' + D.termCap(x) + (full ? ' (เต็ม)' : '') + '</button>'; }).join(''), {
+          'm-move': function (el) { var to = findTerm(el.dataset.id); var mv = q4.t.courses.splice(q4.i, 1)[0]; mv.failedMain = false; mv.retake = false; to.courses.push(mv); save(); closeModal(); render(); }
+        });
+        break;
+      case 'term-add':
+        var t5 = findTerm(id), un5 = D.unscheduled(degree());
+        openModal('<div class="between"><h2 style="margin:0">เพิ่มวิชาใน ' + D.termLabel(t5) + '</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+          (un5.length ? '<div class="sub">วิชาที่ยังไม่ได้วางแผน</div><div class="row" style="flex-wrap:wrap;gap:6px">' + un5.map(function (u, k) { return '<button class="btn sm ghost" data-act="m-add" data-id="' + k + '">' + (u.code ? D.pretty(u.code) : D.slotLabel(u.slot)) + '</button>'; }).join('') + '</div>' : '<div class="empty">วางแผนครบทุกวิชาแล้ว</div>') +
+          '<div class="sub">เลือกรอบสอบ</div><div class="seg" id="addRound"><button type="button" class="on" data-act="m-rd" data-id="main">รอบปกติ</button><button type="button" data-act="m-rd" data-id="repair">รอบซ่อม</button></div>', (function () {
+            var rd = 'main';
+            return {
+              'm-rd': function (el) { rd = el.dataset.id; document.querySelectorAll('#addRound button').forEach(function (b) { b.classList.toggle('on', b === el); }); },
+              'm-add': function (el) {
+                if (t5.courses.length >= D.termCap(t5)) { toast('ภาคนี้เต็มแล้ว (' + D.termCap(t5) + ' วิชา)'); return; }
+                var u = un5[+el.dataset.id];
+                t5.courses.push(u.code ? { code: u.code, round: rd } : { slot: u.slot, code: null, round: rd });
+                save(); closeModal(); render();
+              }
+            };
+          })());
+        break;
+      case 'term-freecode':
+        var q6 = refOf(id);
+        openModal('<div class="between"><h2 style="margin:0">รหัสวิชาเลือกเสรี</h2><button class="iconbtn" data-act="m-close" aria-label="ปิด">' + icon('close') + '</button></div>' +
+          '<label class="f">รหัสวิชา<input class="in" id="fcCode" placeholder="เช่น HIS1001" style="text-transform:uppercase"></label><button class="btn big" data-act="m-fc">บันทึก</button>', {
+          'm-fc': function () {
+            var dg = degree(), code = D.norm($('#fcCode').value);
+            if (!/^[A-Z]{2,4}\d{4}$/.test(code)) { toast('รหัสวิชาเช่น HIS1001'); return; }
+            if (!D.findCourse(dg, code)) dg.extra.push({ code: code, cr: 3, group: 'free' });
+            q6.c.code = code; save(); closeModal(); render();
+          }
+        });
+        break;
+      case 'term-toplan':
+        var p7 = id.split('|'); var n7 = addTermCoursesToStudy(findTerm(p7[0]), p7[1]);
+        toast(n7 ? 'เพิ่ม ' + n7 + ' วิชาเข้าแผนอ่านแล้ว · แก้วันสอบจริงและรูปแบบข้อสอบในหน้าแผน' : 'วิชาของรอบนี้อยู่ในแผนอ่านแล้ว');
+        render(); break;
       case 'deg-add': openDegAdd(id); break;
       case 'deg-elec': ui.showElec = !ui.showElec; render(); break;
       case 'deg-del': var dg = degree(); dg.extra = dg.extra.filter(function (x) { return x.code !== id; }); delete dg.grades[id]; save(); render(); break;
@@ -997,6 +1149,17 @@
       save(); render(); return;
     }
     if (e.target.id === 'degTarget') { degree().target = +e.target.value; save(); render(); return; }
+    if (e.target.classList.contains('slotsel') && e.target.value) { var q8 = refOf(e.target.dataset.ref); q8.c.code = e.target.value; save(); render(); return; }
+    if (e.target.classList.contains('rsel')) {
+      var q9 = refOf(e.target.dataset.ref), dg9 = degree(), v9 = e.target.value, c9 = q9.c;
+      if (v9 === 'X') {
+        delete dg9.grades[c9.code];
+        if (c9.round === 'main' && !c9.failedMain) { c9.failedMain = true; c9.round = 'repair'; toast(D.pretty(c9.code) + ' ย้ายไปสอบซ่อม ' + D.monthLabel(D.rounds(q9.t).repair)); }
+        else { c9.retake = true; toast(D.pretty(c9.code) + ' ต้องลงใหม่ภาคถัดไป'); }
+      } else if (v9) { dg9.grades[c9.code] = v9; c9.retake = false; }
+      else { delete dg9.grades[c9.code]; c9.retake = false; }
+      save(); render(); return;
+    }
     if (['setWeekday', 'setWeekend', 'setTarget', 'setMorning', 'setEvening'].indexOf(e.target.id) >= 0) { saveSettings(); toast('บันทึกแล้ว'); }
     if (e.target.id === 'importFile' && e.target.files[0]) {
       var rd = new FileReader();
