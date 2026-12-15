@@ -116,14 +116,13 @@
   function monthLabel(r) { return TH_M[r.m - 1] + ' ' + (r.y + 543); }
   function roundKey(r) { return r.y * 100 + r.m; }
 
-  // แผนแนะนำ (ร่างแบบกลาง): รอบปกติ = วิชายาก, รอบซ่อม = วิชาที่มั่นใจ
+  // แผนแนะนำ (ลงเต็มทุกภาค): รอบปกติ = วิชายาก, รอบซ่อม = วิชาที่มั่นใจ, ส.ค. 2571 ว่างไว้เป็นรอบซ่อมเผื่อตก
   var SUGGEST = {
     'acc-fin-2564': [
-      ['2569', '2', [['FIN3205', 'main'], ['FIN2202', 'main'], ['ACC2201', 'main'], ['ACC3211', 'main']]],
-      ['2569', 'S', [['LAW2116', 'main'], ['#free', 'main'], ['ENG1001', 'repair']]],
-      ['2570', '1', [['ACC3220', 'main'], ['FIN3211', 'main'], ['ACC4246', 'main'], ['#elective', 'main'], ['ENG2001', 'repair'], ['MGT3101', 'repair'], ['#free', 'repair']]],
-      ['2570', '2', [['ACC4200', 'main'], ['ACC4203', 'main'], ['ACC4209', 'main'], ['#elective', 'main'], ['ENG2002', 'repair'], ['ENS3202', 'repair'], ['MGT3102', 'repair']]],
-      ['2570', 'S', [['ACC4252', 'main'], ['STA2016', 'main']]]
+      ['2569', '2', [['FIN3205', 'main'], ['FIN2202', 'main'], ['ACC2201', 'main'], ['ACC3211', 'main'], ['ENG1001', 'repair'], ['MGT3101', 'repair'], ['#free', 'repair']]],
+      ['2569', 'S', [['LAW2116', 'main'], ['STA2016', 'main'], ['#free', 'main']]],
+      ['2570', '1', [['ACC3220', 'main'], ['FIN3211', 'main'], ['ACC4246', 'main'], ['#elective', 'main'], ['ENG2001', 'repair'], ['MGT3102', 'repair'], ['ENS3202', 'repair']]],
+      ['2570', '2', [['ACC4200', 'main'], ['ACC4203', 'main'], ['ACC4209', 'main'], ['ACC4252', 'main'], ['#elective', 'main'], ['ENG2002', 'main']]]
     ]
   };
   function suggestTerms(deg) {
